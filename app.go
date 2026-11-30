@@ -44,6 +44,8 @@ type Settings struct {
 	Welcomed    bool      `json:"welcomed"`   // first-run thank-you popup already shown
 	Theme       string    `json:"theme"`      // "", "pixel", "apple" or "void" ("" = not chosen yet = apple)
 	NoAnim      bool      `json:"noAnim"`     // turn off the connecting animation popup
+	Lang        string    `json:"lang"`       // "", "auto", "en", "zh", "ru"
+	Terms       string    `json:"terms"`      // version of the terms the user agreed to ("" = not yet)
 	LinkAll     bool      `json:"linkAll"`    // also open clash:// and sing-box:// links
 	SelfUpdate  bool      `json:"selfUpdate"` // download signed app updates
 	V           int       `json:"v"`          // settings version, for upgrades
@@ -76,6 +78,7 @@ func loadSettings() Settings {
 	if s.CheckSecs < 15 {
 		s.CheckSecs = 60
 	}
+	s.ClashAPI = true // Clash dashboards work from the first start, no setting needed
 	if s.APISecret == "" {
 		s.APISecret = randHex(12)
 	}
@@ -107,6 +110,8 @@ type App struct {
 	userPin        string // node the user picked by hand ("" = automatic)
 	liveMS         int    // last real request through the proxy
 	hist           []histPt
+	swSeq          int
+	swInfo         *switchView
 	proxyFixAt     time.Time
 	importReq      *pendingImport
 	lastRefresh    time.Time
@@ -692,6 +697,7 @@ type importView struct {
 
 type stateView struct {
 	Hist    []histPt    `json:"hist"`
+	Switch  *switchView `json:"switch,omitempty"`
 	Import  *importView `json:"import,omitempty"`
 	Version string      `json:"version"`
 	Core    struct {
@@ -734,6 +740,8 @@ type stateView struct {
 		Theme       string `json:"theme"`
 		NoAnim      bool   `json:"noAnim"`
 		LinkAll     bool   `json:"linkAll"`
+		Lang        string `json:"lang"`
+		Terms       string `json:"terms"`
 	} `json:"settings"`
 	Update struct {
 		Available string `json:"available"`
@@ -772,10 +780,13 @@ func (a *App) stateView() stateView {
 	v.NetDown = a.netDown
 	v.Up, v.Down = a.up, a.down
 	v.Hist = append([]histPt(nil), a.hist...)
+	v.Switch = a.swInfo
 	if p := a.importReq; p != nil {
 		v.Import = &importView{URL: p.URL, Name: p.Name}
 	}
 	v.Settings.LinkAll = a.set.LinkAll
+	v.Settings.Lang = a.set.Lang
+	v.Settings.Terms = a.set.Terms
 	v.Checks, v.Checking = a.checks, a.checking
 	v.Nodes = make([]nodeView, 0, len(a.nodes))
 	for _, n := range a.nodes {

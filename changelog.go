@@ -7,6 +7,22 @@ type whatsNew struct {
 
 // changelog is shown once, in a popup, the first time a new version starts.
 var changelog = map[string][]string{
+	"1.9.1": {
+		"New: Russian and Chinese languages (Settings > Language), also in the tray menu and installer",
+		"New: first start asks for your language and short terms of use",
+		"Clash dashboards and apps work out of the box - no setting to turn on",
+		"The shark animation now also plays when Sharkoxy connects automatically",
+		"New animation: a pixel shark dashes to the new server when Sharkoxy switches for you",
+		"New animations: the Sharkoxy mascot puts on a knight helmet with sword and shield when something goes wrong, plus little mascot scenes that show what Sharkoxy is doing",
+		"Fixed: clicking an empty spot could reload the window",
+	},
+	"1.9.0": {
+		"New: Russian and Chinese languages (Settings > Language), also in the tray menu and installer",
+		"New: first start asks for your language and short terms of use",
+		"Clash dashboards and apps work out of the box - no setting to turn on",
+		"The shark animation now also plays when Sharkoxy connects automatically",
+		"New animation: a pixel shark dashes to the new server when Sharkoxy switches for you",
+	},
 	"1.8.0": {
 		"New theme: Midnight - a minimal, terminal-style pure-black look (Settings > Appearance)",
 		"Clean & Soft is now the default look",

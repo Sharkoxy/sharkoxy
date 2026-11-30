@@ -236,8 +236,13 @@ func (a *App) switchTo(id string, killOld bool) error {
 		return err
 	}
 	a.mu.Lock()
+	prev := a.active
 	a.active = id
 	a.lastSwitch = time.Now()
+	if prev != "" && prev != id {
+		a.swSeq++
+		a.swInfo = &switchView{Seq: a.swSeq, From: a.nameOf(prev), To: a.nameOf(id), MS: a.delays[id], Dead: killOld}
+	}
 	a.mu.Unlock()
 	if killOld {
 		a.closeConnections()
@@ -617,3 +622,21 @@ func (a *App) restartCore(why string) {
 }
 
 func coreLogPath() string { return dataDir + string(os.PathSeparator) + "core.log" }
+
+type switchView struct {
+	Seq  int    `json:"seq"`
+	From string `json:"from"`
+	To   string `json:"to"`
+	MS   int    `json:"ms"`
+	Dead bool   `json:"dead"` // the old server stopped working (as opposed to a faster one being found)
+}
+
+// nameOf returns a server's display name (a.mu must be held).
+func (a *App) nameOf(id string) string {
+	for _, n := range a.nodes {
+		if n.ID == id {
+			return n.Name
+		}
+	}
+	return id
+}

@@ -54,7 +54,7 @@ func (a *App) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write([]byte(strings.Replace(strings.Replace(indexHTML, "__TOKEN__", a.token, 1), "__THEME__", a.themeAttr(), 1)))
+	_, _ = w.Write([]byte(strings.NewReplacer("__TOKEN__", a.token, "__THEME__", a.themeAttr(), "__LANG__", a.langAttr()).Replace(indexHTML)))
 }
 
 func (a *App) reply(w http.ResponseWriter) {
@@ -139,6 +139,8 @@ func (a *App) handleSettings(w http.ResponseWriter, r *http.Request) {
 		ClashAPI    *bool   `json:"clashApi"`
 		Welcomed    *bool   `json:"welcomed"`
 		SeenVersion *bool   `json:"seenVersion"`
+		Lang        *string `json:"lang"`
+		Terms       *string `json:"terms"`
 		SelfUpdate  *bool   `json:"selfUpdate"`
 		Theme       *string `json:"theme"`
 		NoAnim      *bool   `json:"noAnim"`
@@ -153,9 +155,6 @@ func (a *App) handleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.LAN != nil && *req.LAN != a.set.LAN {
 		a.set.LAN, restart = *req.LAN, true
-	}
-	if req.ClashAPI != nil && *req.ClashAPI != a.set.ClashAPI {
-		a.set.ClashAPI, restart = *req.ClashAPI, true
 	}
 	if req.CheckSecs != nil && *req.CheckSecs >= 15 && *req.CheckSecs <= 3600 && *req.CheckSecs != a.set.CheckSecs {
 		a.set.CheckSecs, restart = *req.CheckSecs, true
@@ -204,6 +203,12 @@ func (a *App) handleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.SelfUpdate != nil {
 		a.set.SelfUpdate = *req.SelfUpdate
+	}
+	if req.Terms != nil && *req.Terms == "1" {
+		a.set.Terms = "1"
+	}
+	if req.Lang != nil && (*req.Lang == "auto" || *req.Lang == "en" || *req.Lang == "zh" || *req.Lang == "ru") {
+		a.set.Lang = *req.Lang
 	}
 	if req.SeenVersion != nil && *req.SeenVersion {
 		a.set.LastVer = version
@@ -286,6 +291,16 @@ func (a *App) handleShow(w http.ResponseWriter, r *http.Request) {
 }
 
 // themeAttr is the theme the page should open with (no flash of the wrong look). Not chosen yet = Clean & Soft.
+func (a *App) langAttr() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	switch a.set.Lang {
+	case "en", "zh", "ru":
+		return a.set.Lang
+	}
+	return "auto"
+}
+
 func (a *App) themeAttr() string {
 	a.mu.Lock()
 	defer a.mu.Unlock()

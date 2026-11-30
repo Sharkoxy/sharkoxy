@@ -48,6 +48,8 @@ jobs:
           go run ./tools/signrelease sign -exe dist/Sharkoxy.exe -version "$VER" \
             -url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/Sharkoxy.exe" \
             -notes "Sharkoxy $VER" -out dist
+      - name: Checksums (so anyone can verify a download)
+        run: cd dist && sha256sum Sharkoxy-Setup-Full.exe Sharkoxy-Setup.exe Sharkoxy.exe > SHA256SUMS.txt
       # Code signing (removes the "Unknown publisher" warning): apply to SignPath Foundation (free for open source),
       # then add their official GitHub action here to sign dist/*.exe BEFORE the manifest step above.
       - uses: actions/upload-artifact@v4
@@ -64,3 +66,4 @@ jobs:
             dist/Sharkoxy.exe
             dist/update.json
             dist/update.json.sig
+            dist/SHA256SUMS.txt

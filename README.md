@@ -1,3 +1,5 @@
+<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ru.md">Русский</a></p>
+
 <p align="center">
   <img src="docs/banner.gif" alt="Sharkoxy: the shark mascot jumps over the wall" width="100%">
 </p>
@@ -50,7 +52,7 @@ No accounts. No ads. No tracking. The engine is built in.
   <tr>
     <td align="center"><img src="docs/icon-look.png" width="84"><br><b>Three looks</b><br>Clean &amp; Soft, Midnight, or retro 8-bit Arcade. Switch any time.</td>
     <td align="center"><img src="docs/icon-update.png" width="84"><br><b>Safe auto-updates</b><br>Every update is signed and verified before it is installed. A "Check for updates" button is in Settings.</td>
-    <td align="center"><img src="docs/icon-cat.png" width="84"><br><b>Friendly</b><br>A shark mascot cheers you on while you connect, and a cat with a cup of tea tells you what's new after an update.</td>
+    <td align="center"><img src="docs/icon-cat.png" width="84"><br><b>Friendly</b><br>A shark mascot cheers you on whenever you connect, even automatically, and a cat with a cup of tea tells you what's new after an update.</td>
   </tr>
 </table>
 
@@ -84,7 +86,7 @@ No accounts. No ads. No tracking. The engine is built in.
 2. Windows may say "Windows protected your PC" because the project is new (see the [FAQ](#-faq)). Click **More info**, then **Run anyway**.
 3. Paste your subscription link, press the big button, and watch the shark jump the wall.
 
-Sharkoxy understands share links, Clash profiles and sing-box profiles. It needs Windows 10 or 11 with the Microsoft Edge WebView2 runtime, which comes with current Windows.
+Sharkoxy understands share links, Clash profiles and sing-box profiles. The app speaks English, 简体中文 and Русский (Settings → Language), and Clash dashboards and apps can connect to it right away with no extra setting. It needs Windows 10 or 11 with the Microsoft Edge WebView2 runtime, which comes with current Windows.
 
 **Silent install (scripts):** `Sharkoxy-Setup-Full.exe /S`
 
@@ -93,7 +95,7 @@ Sharkoxy understands share links, Clash profiles and sing-box profiles. It needs
 <details>
 <summary><b>Windows says "unknown publisher". Is Sharkoxy safe?</b></summary>
 <br>
-Windows shows that screen for any new app that is not yet code-signed, and a signing certificate costs money. Sharkoxy is fully open source (GPL-3.0) and the releases are built automatically from this repository by GitHub Actions, so you can read exactly what you are running. Only download it from this page.
+Windows shows that screen for any new app that is not yet code-signed, and a signing certificate costs money. Sharkoxy is fully open source (GPL-3.0) and the releases are built automatically from this repository by GitHub Actions, so you can read exactly what you are running. Newer releases also include a `SHA256SUMS.txt` file so you can check your download. Only download it from this page.
 </details>
 
 <details>
@@ -145,7 +147,7 @@ Open an <a href="../../issues">issue</a> and attach <code>app.log</code> from <c
 
 ## 🔒 Privacy
 
-Sharkoxy has no accounts, ads or analytics, and sends nothing about you to the project. Your subscription links and settings stay on your computer. The app only contacts: your own subscription provider (to refresh servers), GitHub (to check for signed updates, through your proxy when connected), and the sites you test in the Connectivity box.
+Sharkoxy has no accounts, ads or analytics, and sends nothing about you to the project. Your subscription links and settings stay on your computer. The app only contacts: your own subscription provider (to refresh servers), GitHub (signed updates and the engine download), ip-api.com (to place your servers on the map) and the sites you test in the Connectivity box. On first launch you choose your language and agree to short terms of use.
 
 ## 🛡️ Code signing policy
 

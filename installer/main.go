@@ -28,7 +28,7 @@ var appIco []byte
 const (
 	appName   = "Sharkoxy"
 	uninstKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Sharkoxy`
-	version   = "1.4.0"
+	version   = "1.9.1"
 )
 
 var (
@@ -53,6 +53,47 @@ var silent = func() bool {
 	return false
 }()
 
+// osLang picks the message language from the Windows display language.
+var osLang = func() int {
+	r, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("GetUserDefaultUILanguage").Call()
+	switch r & 0x3ff {
+	case 0x04:
+		return 1 // Chinese
+	case 0x19:
+		return 2 // Russian
+	}
+	return 0
+}()
+
+var words = map[string][2]string{
+	"Sharkoxy Setup":        {"Sharkoxy 安装程序", "Установка Sharkoxy"},
+	"Uninstall Sharkoxy":    {"卸载 Sharkoxy", "Удаление Sharkoxy"},
+	"Install Sharkoxy":      {"为您的 Windows 账户安装 Sharkoxy", "Установить Sharkoxy для вашей учётной записи Windows"},
+	"It will be placed in:": {"安装位置：", "Будет установлено в:"},
+	"A Start menu and desktop shortcut are created. No administrator rights needed.": {"将创建开始菜单和桌面快捷方式。无需管理员权限。", "Будут созданы ярлыки в меню «Пуск» и на рабочем столе. Права администратора не нужны."},
+	"Install failed:":        {"安装失败：", "Не удалось установить:"},
+	"Sharkoxy is installed.": {"Sharkoxy 已安装。", "Sharkoxy установлен."},
+	"Note: sing-box.exe was not included. Sharkoxy will ask to download it on first start.": {"注意：未包含 sing-box.exe。首次启动时 Sharkoxy 会提示下载。", "Примечание: sing-box.exe не входит в комплект. Sharkoxy предложит скачать его при первом запуске."},
+	"Start it now?": {"现在启动吗？", "Запустить сейчас?"},
+	"Also delete your profiles, settings and logs?":          {"同时删除您的订阅、设置和日志吗？", "Также удалить ваши профили, настройки и журналы?"},
+	"Choose No to keep them (handy if you reinstall later).": {"选择“否”可保留（以后重新安装时很方便）。", "Выберите «Нет», чтобы сохранить их (удобно при повторной установке)."},
+	"Sharkoxy was removed from this PC.":                     {"Sharkoxy 已从此电脑中移除。", "Sharkoxy удалён с этого компьютера."},
+	"Your settings are kept in:":                             {"您的设置保存在：", "Ваши настройки сохранены в:"},
+	"Remove Sharkoxy from this PC?":                          {"要从此电脑中移除 Sharkoxy 吗？", "Удалить Sharkoxy с этого компьютера?"},
+	"The bundled sing-box files could not be unpacked:":      {"无法解压内置的 sing-box 文件：", "Не удалось распаковать встроенные файлы sing-box:"},
+}
+
+// L returns s in the Windows display language (English when there is no translation).
+func L(s string) string {
+	if osLang == 0 {
+		return s
+	}
+	if w, ok := words[s]; ok {
+		return w[osLang-1]
+	}
+	return s
+}
+
 func msgBox(title, text string, flags uintptr) int {
 	if silent {
 		if flags&mbDefault2 != 0 {
@@ -64,7 +105,7 @@ func msgBox(title, text string, flags uintptr) int {
 		return idYes
 	}
 	t, _ := syscall.UTF16PtrFromString(text)
-	c, _ := syscall.UTF16PtrFromString(title)
+	c, _ := syscall.UTF16PtrFromString(L(title))
 	r, _, _ := msgBoxProc.Call(0, uintptr(unsafe.Pointer(t)), uintptr(unsafe.Pointer(c)), flags|0x10000) // MB_SETFOREGROUND
 	return int(r)
 }
@@ -153,7 +194,7 @@ func install() error {
 	bundled := false
 	if self, err := os.Executable(); err == nil {
 		if ok, err := extractTrailer(self, dir); err != nil {
-			msgBox("Sharkoxy Setup", "The bundled sing-box files could not be unpacked:\n"+err.Error(), mbOK|mbIconError)
+			msgBox("Sharkoxy Setup", L("The bundled sing-box files could not be unpacked:")+"\n"+err.Error(), mbOK|mbIconError)
 		} else {
 			bundled = ok
 		}
@@ -209,15 +250,15 @@ func uninstall() {
 	_ = os.Remove(filepath.Join(desktopDir(), appName+".lnk"))
 	kept := true
 	// default answer is No: a reinstall or a mistaken click must not cost anyone their subscriptions
-	if msgBox("Uninstall Sharkoxy", "Also delete your profiles, settings and logs?\n\nChoose No to keep them (handy if you reinstall later).", mbYesNo|mbIconQuestion|mbDefault2) == idYes {
+	if msgBox("Uninstall Sharkoxy", L("Also delete your profiles, settings and logs?")+"\n\n"+L("Choose No to keep them (handy if you reinstall later)."), mbYesNo|mbIconQuestion|mbDefault2) == idYes {
 		_ = os.RemoveAll(data)
 		kept = false
 	}
 	// this exe lives in dir, so remove the folder from a helper once we have exited (retries while files unlock)
 	_ = hidden("cmd", "/c", fmt.Sprintf(`for /l %%i in (1,1,15) do (rmdir /s /q "%s" 2>nul & if not exist "%s" exit /b & ping 127.0.0.1 -n 2 >nul)`, dir, dir)).Start()
-	msg := "Sharkoxy was removed from this PC."
+	msg := L("Sharkoxy was removed from this PC.")
 	if kept {
-		msg += "\n\nYour settings are kept in:\n" + data
+		msg += "\n\n" + L("Your settings are kept in:") + "\n" + data
 	}
 	msgBox("Uninstall Sharkoxy", msg, mbOK|mbIconInfo)
 }
@@ -225,24 +266,37 @@ func uninstall() {
 func main() {
 	for _, a := range os.Args[1:] {
 		if strings.EqualFold(a, "/uninstall") || strings.EqualFold(a, "-uninstall") {
-			if msgBox("Uninstall Sharkoxy", "Remove Sharkoxy from this PC?", mbYesNo|mbIconQuestion) == idYes {
+			if msgBox("Uninstall Sharkoxy", L("Remove Sharkoxy from this PC?"), mbYesNo|mbIconQuestion) == idYes {
 				uninstall()
 			}
 			return
 		}
 	}
-	if msgBox("Sharkoxy Setup", "Install Sharkoxy "+version+" for your Windows account?\n\nIt will be placed in:\n"+installDir()+"\n\nA Start menu and desktop shortcut are created. No administrator rights needed.", mbYesNo|mbIconQuestion) != idYes {
+	if msgBox("Sharkoxy Setup", instMsg(), mbYesNo|mbIconQuestion) != idYes {
 		return
 	}
 	if err := install(); err != nil {
-		msgBox("Sharkoxy Setup", "Install failed:\n"+err.Error(), mbOK|mbIconError)
+		msgBox("Sharkoxy Setup", L("Install failed:")+"\n"+err.Error(), mbOK|mbIconError)
 		os.Exit(1)
 	}
 	note := ""
 	if _, err := os.Stat(filepath.Join(installDir(), "sing-box.exe")); err != nil {
-		note = "\n\nNote: sing-box.exe was not included. Sharkoxy will ask to download it on first start."
+		note = "\n\n" + L("Note: sing-box.exe was not included. Sharkoxy will ask to download it on first start.")
 	}
-	if !silent && msgBox("Sharkoxy Setup", "Sharkoxy is installed."+note+"\n\nStart it now?", mbYesNo|mbIconInfo) == idYes {
+	if !silent && msgBox("Sharkoxy Setup", L("Sharkoxy is installed.")+note+"\n\n"+L("Start it now?"), mbYesNo|mbIconInfo) == idYes {
 		_ = exec.Command(filepath.Join(installDir(), "Sharkoxy.exe")).Start()
 	}
+}
+
+func instMsg() string {
+	head := "Install Sharkoxy " + version + " for your Windows account?"
+	if osLang != 0 {
+		head = L("Install Sharkoxy")
+		if osLang == 1 {
+			head += " " + version + "？"
+		} else {
+			head += " " + version + "?"
+		}
+	}
+	return head + "\n\n" + L("It will be placed in:") + "\n" + installDir() + "\n\n" + L("A Start menu and desktop shortcut are created. No administrator rights needed.")
 }

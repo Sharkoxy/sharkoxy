@@ -441,6 +441,7 @@ func trayMenu(hwnd uintptr) {
 	a := shellApp
 	a.mu.Lock()
 	running, busy := a.running, a.busy
+	lang := a.set.Lang
 	name, ms := "", 0
 	for _, n := range a.nodes {
 		if n.ID == a.active {
@@ -448,11 +449,12 @@ func trayMenu(hwnd uintptr) {
 		}
 	}
 	a.mu.Unlock()
-	status := "Offline"
+	lang = effLang(lang)
+	status := trayT(lang, "Offline")
 	if busy == "connecting" || busy == "reconnecting" {
-		status = "Connecting..."
+		status = trayT(lang, "Connecting...")
 	} else if running {
-		status = "Online"
+		status = trayT(lang, "Online")
 		if name != "" {
 			status += ": " + name
 			if ms > 0 {
@@ -463,14 +465,14 @@ func trayMenu(hwnd uintptr) {
 	m, _, _ := pCreatePopupMenu.Call()
 	pAppendMenu.Call(m, 0x1, 0, up(u16(status))) // MF_GRAYED
 	pAppendMenu.Call(m, 0x800, 0, 0)             // separator
-	pAppendMenu.Call(m, 0, 1, up(u16("Open Sharkoxy")))
+	pAppendMenu.Call(m, 0, 1, up(u16(trayT(lang, "Open Sharkoxy"))))
 	if running {
-		pAppendMenu.Call(m, 0, 2, up(u16("Disconnect")))
+		pAppendMenu.Call(m, 0, 2, up(u16(trayT(lang, "Disconnect"))))
 	} else {
-		pAppendMenu.Call(m, 0, 2, up(u16("Connect")))
+		pAppendMenu.Call(m, 0, 2, up(u16(trayT(lang, "Connect"))))
 	}
 	pAppendMenu.Call(m, 0x800, 0, 0)
-	pAppendMenu.Call(m, 0, 3, up(u16("Quit")))
+	pAppendMenu.Call(m, 0, 3, up(u16(trayT(lang, "Quit"))))
 	var pt struct{ X, Y int32 }
 	pGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
 	pSetForeground.Call(hwnd)
@@ -631,4 +633,43 @@ func themeTitleBar(hwnd uintptr) {
 	set(35, 0x1F0A0C) // DWMWA_CAPTION_COLOR   #0c0a1f
 	set(36, 0xE8F1FF) // DWMWA_TEXT_COLOR      #fff1e8
 	set(34, 0x532B1D) // DWMWA_BORDER_COLOR    #1d2b53
+}
+
+// effLang turns the saved language setting ("", "auto", "en", "zh", "ru") into en, zh or ru.
+func effLang(l string) string {
+	switch l {
+	case "en", "zh", "ru":
+		return l
+	}
+	r, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("GetUserDefaultUILanguage").Call()
+	switch r & 0x3ff {
+	case 0x04:
+		return "zh"
+	case 0x19:
+		return "ru"
+	}
+	return "en"
+}
+
+var trayWords = map[string][2]string{
+	"Offline":       {"未连接", "Не подключено"},
+	"Connecting...": {"连接中…", "Подключение…"},
+	"Online":        {"已连接", "Подключено"},
+	"Open Sharkoxy": {"打开 Sharkoxy", "Открыть Sharkoxy"},
+	"Disconnect":    {"断开连接", "Отключить"},
+	"Connect":       {"连接", "Подключить"},
+	"Quit":          {"退出", "Выход"},
+}
+
+func trayT(lang, s string) string {
+	w, ok := trayWords[s]
+	switch {
+	case !ok:
+		return s
+	case lang == "zh":
+		return w[0]
+	case lang == "ru":
+		return w[1]
+	}
+	return s
 }
