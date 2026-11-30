@@ -1,9 +1,4 @@
-<div align="right">
-<details>
-<summary><b>🌐 Language · 语言 · Язык</b></summary>
-<ul><li>🇬🇧 <a href="README.md">English</a></li><li>🇨🇳 <a href="README.zh-CN.md">简体中文</a></li><li>🇷🇺 <b>Русский ✓</b></li></ul>
-</details>
-</div>
+<p align="center">🌐 <a href="README.md">English</a> &nbsp;|&nbsp; <a href="README.zh-CN.md">简体中文</a> &nbsp;|&nbsp; <b>Русский</b></p>
 
 <p align="center">
   <img src="docs/banner.gif" alt="Sharkoxy: the shark mascot jumps over the wall" width="100%">
