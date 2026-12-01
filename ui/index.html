@@ -480,6 +480,7 @@ html[data-theme="apple"][data-tone="void"] .toast{border-radius:0;box-shadow:non
 @keyframes bub{0%{opacity:0;transform:translateY(4px)}20%{opacity:1}100%{opacity:0;transform:translateY(-3px)}}
 html[data-theme="apple"][data-tone="void"] .mscn,html[data-theme="apple"][data-tone="void"] .kscene{filter:grayscale(1) brightness(1.15)}
 @media (prefers-reduced-motion:reduce){.mslot *,.toast *{animation:none!important}}
+html.android .winonly{display:none!important}
 </style>
 </head>
 <body>
@@ -1151,6 +1152,7 @@ function render(){
   setHTML($('spark'), S.connected ? sparkline(S.hist||[]) : '');
   renderImport();
   renderToast();
+  document.documentElement.classList.toggle('android', !!S.android);
   renderTerms();
   renderNews();
   setHTML($('live'), S.connected && S.live > 0 ? `last real request: ${S.live} ms` : '');
@@ -1248,21 +1250,21 @@ function render(){
       </div>
       <div class="grp-t">Startup</div>
       <div class="grp">
-        <div class="set"><div><b>Launch at login</b><span>Starts in the background with Windows</span></div>${sw('autoStart', s.autoStart)}</div>
+        <div class="set winonly"><div><b>Launch at login</b><span>Starts in the background with Windows</span></div>${sw('autoStart', s.autoStart)}</div>
         <div class="set"><div><b>Connect automatically</b><span>Connect as soon as Sharkoxy starts</span></div>${sw('autoConnect', s.autoConnect)}</div>
       </div>
       <div class="grp-t">Network</div>
       <div class="grp">
-        <div class="set"><div><b>Set system proxy</b><span>Route Windows apps through Sharkoxy</span></div>${sw('sysProxy', s.sysProxy)}</div>
-        <div class="set"><div><b>Share on local network</b><span>${S.proxy ? 'Other devices can use port ' + esc(S.proxy.split(':')[1]) + ' on this PC' : 'Let phones and other PCs use this connection'}</span></div>${sw('lan', s.lan)}</div>
+        <div class="set winonly"><div><b>Set system proxy</b><span>Route Windows apps through Sharkoxy</span></div>${sw('sysProxy', s.sysProxy)}</div>
+        <div class="set winonly"><div><b>Share on local network</b><span>${S.proxy ? 'Other devices can use port ' + esc(S.proxy.split(':')[1]) + ' on this PC' : 'Let phones and other PCs use this connection'}</span></div>${sw('lan', s.lan)}</div>
       </div>
       <div class="grp-t">Subscription</div>
       <div class="grp">
         <div class="set"><div><b>Refresh subscriptions every 12 hours</b><span>Keeps your server lists current</span></div>${sw('autoUpdate', s.autoUpdate)}</div>
-        <div class="set"><div><b>Open clash:// and sing-box:// links</b><span>For "Import to Clash" buttons on provider websites. sharkoxy:// links always work</span></div>${sw('linkall', !!s.linkAll)}</div>
+        <div class="set winonly"><div><b>Open clash:// and sing-box:// links</b><span>For "Import to Clash" buttons on provider websites. sharkoxy:// links always work</span></div>${sw('linkall', !!s.linkAll)}</div>
         <div class="set"><div><b>Shark animation when connecting</b><span>A short popup while the connection is made</span></div>${sw('anim', !s.noAnim)}</div>
-        <div class="set"><div><b>Keep Sharkoxy up to date</b><span>Downloads signed updates in the background and asks before restarting</span></div>${sw('selfUpdate', s.selfUpdate)}</div>
-        <div class="set"><div><b>Version ${esc(S.version)}</b><span id="updst">${updStatus()}</span></div><button class="btn sm" data-chkupd ${S.update.checking ? 'disabled' : ''}>Check for updates</button></div>
+        <div class="set winonly"><div><b>Keep Sharkoxy up to date</b><span>Downloads signed updates in the background and asks before restarting</span></div>${sw('selfUpdate', s.selfUpdate)}</div>
+        <div class="set winonly"><div><b>Version ${esc(S.version)}</b><span id="updst">${updStatus()}</span></div><button class="btn sm" data-chkupd ${S.update.checking ? 'disabled' : ''}>Check for updates</button></div>
       </div>
       <div class="grp-t">Custom rules</div>
       <div class="grp">
