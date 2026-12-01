@@ -9,6 +9,8 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.KeyStore
+import android.util.Base64
 import kotlin.concurrent.thread
 
 /**
@@ -89,10 +91,32 @@ class SharkoxyService : VpnService() {
             put("SHARKOXY_GATE", Prefs.gate(this@SharkoxyService))
             put("HOME", filesDir.path)
             put("TMPDIR", cacheDir.path)
+            // a plain Linux program does not find Android's certificate store, so hand it one
+            put("SSL_CERT_FILE", caBundle().path)
+            put("SSL_CERT_DIR", "/apex/com.android.conscrypt/cacerts:/system/etc/security/cacerts")
         }
         pb.redirectErrorStream(true)
         pb.redirectOutput(File(filesDir, "backend.log"))
         backend = pb.start()
+    }
+
+    /** Writes all trusted root certificates of the phone as one PEM file. */
+    private fun caBundle(): File {
+        val f = File(filesDir, "cacert.pem")
+        try {
+            val ks = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+            val sb = StringBuilder()
+            for (alias in ks.aliases()) {
+                val cert = ks.getCertificate(alias) ?: continue
+                sb.append("-----BEGIN CERTIFICATE-----\n")
+                sb.append(Base64.encodeToString(cert.encoded, Base64.NO_WRAP).chunked(64).joinToString("\n"))
+                sb.append("\n-----END CERTIFICATE-----\n")
+            }
+            if (sb.isNotEmpty()) f.writeText(sb.toString())
+        } catch (e: Exception) {
+            Log.e(TAG, "certificates", e)
+        }
+        return f
     }
 
     /** A backend left over from a previous run would hold the port: ask it to quit first. */
