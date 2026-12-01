@@ -2,7 +2,7 @@
 !assets/*
 installer/payload/
 dist/
-sharkoxy
+/sharkoxy
 sharkoxy-linux
 *.log
 
