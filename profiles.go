@@ -103,7 +103,7 @@ func (a *App) findProfile(id string) int {
 
 // addOrRefreshProfile adds a subscription, or refreshes it when the same source is already there.
 func (a *App) addOrRefreshProfile(input, name string) error {
-	input = strings.TrimSpace(input)
+	input = cleanInput(input)
 	nodes, err := loadSubscription(input)
 	if err != nil {
 		return err

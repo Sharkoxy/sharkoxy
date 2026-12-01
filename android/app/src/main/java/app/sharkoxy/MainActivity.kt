@@ -2,6 +2,7 @@ package app.sharkoxy
 
 import android.app.Activity
 import android.content.BroadcastReceiver
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -14,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -40,6 +42,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.WHITE)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            addJavascriptInterface(Bridge(), "SharkoxyApp")
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                     val u = r.url
@@ -60,6 +63,15 @@ class MainActivity : Activity() {
         setContentView(root)
         startService(Intent(this, SharkoxyService::class.java))
         waitForBackend()
+    }
+
+    /** What the page may ask the phone for: the clipboard (the system only allows it from the app itself). */
+    inner class Bridge {
+        @JavascriptInterface
+        fun clipboard(): String {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            return cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString() ?: ""
+        }
     }
 
     private fun waitForBackend() {

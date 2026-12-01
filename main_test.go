@@ -355,3 +355,16 @@ func TestParseDeepLink(t *testing.T) {
 		}
 	}
 }
+
+func TestCleanInput(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://a.com/x?u=1":                      "https://a.com/x?u=1",
+		" https://a.com/x?u=1https://a.com/x?u=1 ": "https://a.com/x?u=1",
+		"http://a.com/x?u=1https://a.com/x?u=1":    "http://a.com/x?u=1",
+		"vless://abc":                              "vless://abc",
+	} {
+		if got := cleanInput(in); got != want {
+			t.Errorf("cleanInput(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

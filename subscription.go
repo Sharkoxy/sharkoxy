@@ -511,7 +511,7 @@ func isURLInput(in string) bool {
 
 // loadSubscription accepts a subscription URL or pasted share links.
 func loadSubscription(input string) ([]Node, error) {
-	in := strings.TrimSpace(input)
+	in := cleanInput(input)
 	if in == "" {
 		return nil, errors.New("paste a subscription link first")
 	}
@@ -544,4 +544,22 @@ func nodesFromLinks(links []string) []Node {
 	}
 	assignIDs(nodes)
 	return nodes
+}
+
+// cleanInput trims the text and repairs a link that was pasted twice in a row
+// (https://x/a?u=1https://x/a?u=1 becomes https://x/a?u=1).
+func cleanInput(input string) string {
+	in := strings.TrimSpace(input)
+	if !isURLInput(in) {
+		return in
+	}
+	for _, p := range []string{"https://", "http://"} {
+		if i := strings.Index(in[len(p):], p); i >= 0 && strings.HasPrefix(in, p) {
+			return in[:len(p)+i]
+		}
+	}
+	if i := strings.Index(in[7:], "https://"); i >= 0 {
+		return in[:7+i]
+	}
+	return in
 }

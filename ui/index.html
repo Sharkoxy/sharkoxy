@@ -1342,7 +1342,7 @@ document.addEventListener('click', e => {
   else if(t.matches('[data-lang]')){ call('/api/settings', {lang: t.dataset.lang}).then(() => location.reload()).catch(() => {}); }
   else if(t.matches('[data-zoom]')){ const [u,v] = t.dataset.zoom.split(',').map(Number); flyTo(V.z * 2.6, u, v); }
   else if(t.matches('[data-pin]')){ if(S.connected) act('/api/select', {id: t.dataset.pin}); }
-  else if(t.matches('[data-paste]')){ call('/api/clipboard', {}).then(r => { const el = $('subInput'); if(el && r.text){ el.value = r.text; } else if(el){ el.placeholder = 'Clipboard is empty - copy your link first'; } }).catch(() => {}); }
+  else if(t.matches('[data-paste]')){ (window.SharkoxyApp ? Promise.resolve({text: SharkoxyApp.clipboard()}) : call('/api/clipboard', {})).then(r => { const el = $('subInput'); if(el && r.text){ el.value = r.text; } else if(el){ el.placeholder = 'Clipboard is empty - copy your link first'; } }).catch(() => {}); }
   else if(t.matches('[data-save]')){ const v = $('subInput').value.trim(); if(v){ editSub = false; act('/api/profile', {action:'add', input: v, name: $('subName').value.trim()}); } }
   else if(t.matches('[data-cancel]')){ editSub = false; render(); }
   else if(t.matches('[data-pupdate]')) act('/api/profile', {action:'update', id: t.dataset.pupdate});
