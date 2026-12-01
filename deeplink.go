@@ -88,7 +88,7 @@ func postImport(link string) bool {
 
 // handleImportExt: another Sharkoxy process (started by clicking a link) passes it on.
 func (a *App) handleImportExt(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "POST" || !hostOK(r) || r.Header.Get("X-Sharkoxy") == "" {
+	if r.Method != "POST" || !hostOK(r) || r.Header.Get("X-Sharkoxy") == "" || (isAndroid && r.Header.Get("X-Token") != a.token) {
 		http.NotFound(w, r)
 		return
 	}

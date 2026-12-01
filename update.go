@@ -302,6 +302,9 @@ func (a *App) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) updateLoop() {
+	if isAndroid {
+		return // the APK is updated by installing a new one
+	}
 	time.Sleep(45 * time.Second)
 	for {
 		a.mu.Lock()

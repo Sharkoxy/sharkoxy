@@ -146,7 +146,7 @@ type App struct {
 func newApp() *App {
 	a := &App{
 		set: loadSettings(), delays: map[string]int{}, inCfg: map[string]bool{},
-		token: randHex(16), geoCache: loadGeoCache(), geoTried: map[string]bool{},
+		token: tokenOrRandom(), geoCache: loadGeoCache(), geoTried: map[string]bool{},
 	}
 	a.nodes = nodesFromProfiles(a.set.Profiles)
 	if p := corePath(); p != "" {
@@ -696,6 +696,7 @@ type importView struct {
 }
 
 type stateView struct {
+	Android bool        `json:"android,omitempty"`
 	Hist    []histPt    `json:"hist"`
 	Switch  *switchView `json:"switch,omitempty"`
 	Import  *importView `json:"import,omitempty"`
@@ -812,6 +813,7 @@ func (a *App) stateView() stateView {
 	v.Update.Checking, v.Update.Checked = a.upd.Checking, a.upd.Checked
 	v.Settings.SelfUpdate = s.SelfUpdate
 	v.Settings.Theme = s.Theme
+	v.Android = isAndroid
 	v.Settings.NoAnim = s.NoAnim
 	v.Settings.Bypass, v.Settings.SysProxy = s.Bypass, s.SysProxy
 	v.Settings.TestURL, v.Settings.Mirror = s.TestURL, s.Mirror

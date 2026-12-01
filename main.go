@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"syscall"
 	"time"
 )
 
@@ -45,6 +46,7 @@ func main() {
 	noBrowser := flag.Bool("nobrowser", false, "don't open the app window")
 	background := flag.Bool("background", false, "start without a window (used by launch-at-login)")
 	flag.Parse()
+	initAndroid()
 
 	base, err := os.UserConfigDir()
 	if err != nil {
@@ -95,7 +97,7 @@ func main() {
 	go func() { log.Println("server:", srv.Serve(ln)) }()
 
 	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, os.Interrupt)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; app.quit() }()
 
 	go app.healthLoop()

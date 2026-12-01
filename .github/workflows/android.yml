@@ -1,0 +1,92 @@
+name: android
+
+on:
+  push:
+    branches: [android]
+    tags: ['android-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Sharkoxy backend for Android
+        run: |
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w" \
+            -o android/app/src/main/jniLibs/arm64-v8a/libsharkoxy.so .
+
+      - name: sing-box engine for Android
+        run: |
+          gh api repos/SagerNet/sing-box/releases/tags/v1.14.4 --jq ".tag_name, (.assets[].name)"
+          url=$(gh api repos/SagerNet/sing-box/releases/tags/v1.14.4 --jq '.assets[] | select(.name | endswith("android-arm64.tar.gz")) | .browser_download_url' | head -1)
+          test -n "$url" || { echo "no android-arm64 asset in the latest sing-box release"; exit 1; }
+          mkdir -p /tmp/sb && curl -fsSL "$url" | tar -xz -C /tmp/sb
+          bin=$(find /tmp/sb -type f -name sing-box | head -1)
+          test -n "$bin" || { echo "sing-box binary not found in archive"; find /tmp/sb; exit 1; }
+          cp "$bin" android/app/src/main/jniLibs/arm64-v8a/libsingbox.so
+          file android/app/src/main/jniLibs/arm64-v8a/libsingbox.so
+
+      - name: VPN tunnel library (hev-socks5-tunnel)
+        run: |
+          tag=$(gh api repos/heiher/hev-socks5-tunnel/releases/latest --jq .tag_name)
+          echo "hev-socks5-tunnel $tag"
+          mkdir -p /tmp/hev && cd /tmp/hev
+          git clone --recursive --depth 1 --branch "$tag" https://github.com/heiher/hev-socks5-tunnel jni
+          "$ANDROID_NDK_LATEST_HOME/ndk-build" NDK_PROJECT_PATH=/tmp/hev APP_BUILD_SCRIPT=/tmp/hev/jni/Android.mk \
+            APP_ABI=arm64-v8a APP_PLATFORM=android-26 NDK_LIBS_OUT=/tmp/hev/libs NDK_OUT=/tmp/hev/obj
+          so=/tmp/hev/libs/arm64-v8a/libhev-socks5-tunnel.so
+          ls -l "$so"
+          "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D --defined-only "$so" | grep -i java_ || true
+          cp "$so" "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build the APK
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: 0.1.${{ github.run_number }}
+        working-directory: android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          gradle --no-daemon assembleRelease
+          mkdir -p ../out
+          cp app/build/outputs/apk/release/*.apk ../out/Sharkoxy-android.apk
+          ls -l ../out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sharkoxy-android
+          path: out/Sharkoxy-android.apk
+
+      - name: Publish the test build
+        if: github.ref == 'refs/heads/android'
+        run: |
+          gh release delete android-latest --cleanup-tag -y || true
+          gh release create android-latest out/Sharkoxy-android.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Android test build" \
+            --notes "Automatic test build of the Android app (commit ${GITHUB_SHA::7}). Not a final release."
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/Sharkoxy-android.apk --title "Sharkoxy Android ${GITHUB_REF_NAME#android-v}" \
+            --notes "Sharkoxy for Android. Install the APK, allow the VPN request, paste your subscription."

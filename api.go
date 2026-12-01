@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 )
@@ -51,6 +52,12 @@ func (a *App) handleIndex(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" || !hostOK(r) {
 		http.NotFound(w, r)
 		return
+	}
+	if g := os.Getenv("SHARKOXY_GATE"); g != "" { // Android: other apps on the phone must not be able to read the page (and its token)
+		if c, err := r.Cookie("g"); err != nil || c.Value != g {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -273,7 +280,7 @@ func (a *App) handleQuit(w http.ResponseWriter, r *http.Request) {
 // and the custom header stops other web pages from poking it.
 // handleQuitExt lets the uninstaller/installer close a running copy cleanly (proxy settings restored, tray icon removed).
 func (a *App) handleQuitExt(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "POST" || !hostOK(r) || r.Header.Get("X-Sharkoxy") == "" {
+	if r.Method != "POST" || !hostOK(r) || r.Header.Get("X-Sharkoxy") == "" || (isAndroid && r.Header.Get("X-Token") != a.token) {
 		http.NotFound(w, r)
 		return
 	}
