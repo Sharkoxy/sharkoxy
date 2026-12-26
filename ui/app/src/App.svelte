@@ -634,6 +634,7 @@
     width: 4px;
     border-radius: 0;
     background: #ffec27;
+    transition-duration: 220ms;
     transition-timing-function: steps(5, end);
   }
   :global([data-theme='arcade']) .badge,
@@ -646,6 +647,7 @@
     box-shadow:
       0 0 0 4px #83769c,
       0 0 0 8px #000;
+    animation-duration: 240ms;
     animation-timing-function: steps(5, end);
   }
   :global([data-theme='midnight']) .bar {

@@ -162,8 +162,8 @@
   }
 }
 [data-theme='arcade'] .rise {
-  animation: sx-rise-px 420ms steps(4, end) both;
-  animation-delay: calc(var(--i, 0) * 90ms);
+  animation: sx-rise-px 220ms steps(3, end) both;
+  animation-delay: calc(min(var(--i, 0), 5) * 30ms);
 }
 @keyframes sx-rise-px {
   from {
@@ -270,10 +270,10 @@
 
 /* Arcade: a chunky pixel wipe, like a level change */
 [data-theme='arcade'][data-vt^='page']::view-transition-old(page) {
-  animation: sx-px-out 360ms steps(6, end) both;
+  animation: sx-px-out 160ms steps(4, end) both;
 }
 [data-theme='arcade'][data-vt^='page']::view-transition-new(page) {
-  animation: sx-px-in 360ms steps(6, end) 120ms both;
+  animation: sx-px-in 180ms steps(4, end) 40ms both;
 }
 @keyframes sx-px-out {
   to {
@@ -404,7 +404,7 @@
   }
 }
 [data-vt='theme'][data-theme='arcade']::view-transition-new(root) {
-  animation: sx-reveal 700ms steps(8, end) both;
+  animation: sx-reveal 380ms steps(6, end) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
