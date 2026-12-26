@@ -1,166 +1,85 @@
-<p align="center">🌐 <b>English</b> &nbsp;|&nbsp; <a href="README.zh-CN.md">简体中文</a> &nbsp;|&nbsp; <a href="README.ru.md">Русский</a></p>
+# Sharkoxy
 
-<p align="center">
-  <img src="docs/banner.gif" alt="Sharkoxy: the shark mascot jumps over the wall" width="100%">
-</p>
+[English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
 
-<p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-FOR%20WINDOWS-00e436?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows"></a>
-</p>
+![Sharkoxy 2.0](docs/banner.gif)
 
-<p align="center">
-  <img src="https://img.shields.io/github/v/release/Sharkoxy/sharkoxy?style=flat-square&color=29adff" alt="Latest release">
-  <img src="https://img.shields.io/github/downloads/Sharkoxy/sharkoxy/total?style=flat-square&color=00e436" alt="Downloads">
-  <img src="https://img.shields.io/github/stars/Sharkoxy/sharkoxy?style=flat-square&color=ffec27" alt="Stars">
-  <img src="https://img.shields.io/github/license/Sharkoxy/sharkoxy?style=flat-square&color=ffa300" alt="GPL-3.0">
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-83769c?style=flat-square&logo=windows&logoColor=white" alt="Windows 10 and 11">
-  <img src="https://img.shields.io/badge/engine-sing--box-ff77a8?style=flat-square" alt="Powered by sing-box">
-</p>
+A free, open-source (GPL-3.0) proxy client for Windows built on **sing-box**. I built Sharkoxy for people in China and similar networks who want fast, calm, reliable internet from a subscription link — **sing-box is bundled**, so installing needs no GitHub access.
 
-<h3 align="center">Paste your subscription. Press one button. Stay on the fastest server.</h3>
+![Sharkoxy 2.0 Home (Dark)](docs/screenshots/home-dark.png)
 
-<p align="center">
-I made Sharkoxy, a free, open-source proxy client for Windows.<br>
-It tests your servers, connects you to the fastest one, and switches by itself when a server slows down or dies.<br>
-No accounts. No ads. No tracking. The engine is built in.
-</p>
+## What's new in 2.0
+- **New desktop window** (Wails v2 + Svelte 5 + TypeScript): live speed graph and connect card on top, interactive pixel world map beside the server list, and customizable widgets below.
+- **Eight looks**: Clean & Soft (System / Light / Dark), Midnight, 8-bit Arcade, Neon Tokyo, Vigilante, Washi, Zen, and High contrast — plus an **Animations** switch for older PCs.
+- **Much faster connect**: tries the last working server first. In isolated side-by-side tests against 1.9.1 (same PC, system proxy off, 113-server subscription), median time to connected dropped from **24.9 s to 2.0 s** (run 1) and **24.7 s to 1.5 s** (run 2); first request dropped from **25.1 s to 2.5 s**.
+- **Calmer server switching**: waits for a lasting gain instead of jumping back and forth (**0 switches vs 5** in run 2), plus a speed safety net if the current server is very slow in two speed tests in a row. (Throughput ranking is still ping-only: run 2 showed steadier switching, not higher peak speed.)
+- **Sleep-detection fix**: fixed the bug where Sharkoxy wrongly detected "woke from sleep" every minute or two and dropped connections. Sleep detection now runs on its own 5-second heartbeat (at most one recovery per 2 minutes).
+- **Stability improvements**: settings survive a damaged file, subscription updates that only rename servers keep live connections, **Cancel** works while connecting, and your chosen server is remembered.
+- **New optional modes** (both off by default):
+  - **Block traffic while reconnecting**: pauses programs that use the system proxy if the connection drops, so traffic does not leak unprotected.
+  - **Tor mode**: routes traffic through the Tor network over your active server (the server sees encrypted Tor traffic instead of the sites you visit). Note: Smart routing still sends China sites direct; choose Global to send everything through Tor.
+- **Classic 1.x window fallback**: for this release, you can still open the old window by launching with `-classic-ui` or setting `SHARKOXY_CLASSIC_UI=1`.
 
-<p align="center">
-  <a href="#-features">Features</a> ·
-  <a href="#-looks">Looks</a> ·
-  <a href="#-get-started">Get started</a> ·
-  <a href="#-faq">FAQ</a> ·
-  <a href="#-roadmap">Roadmap</a> ·
-  <a href="#-privacy">Privacy</a>
-</p>
+## Features
+- **Fastest-server selection**: connects on your last working server, races the best known servers, tests every server through the real proxy path, re-checks periodically and after real sleep, and recovers when the local network comes back.
+- **Subscriptions & profiles**: v2ray/base64 links, sing-box JSON, and **Clash YAML** (`vmess`, `vless` + Reality, `trojan`, `shadowsocks`, `hysteria2`, `tuic`), multiple profiles at once, and browser deep links (`sharkoxy://`, optional `clash://` / `sing-box://`).
+- **Smart routing**: China sites go direct, everything else through the proxy; custom direct and proxy domain lists.
+- **Connectivity checks**: Google, YouTube, GitHub, ChatGPT, Telegram, and Baidu.
+- **Native Windows app**: tray icon with state colors, close-to-tray, launch at login, in-process system proxy handling (no `reg.exe` pop-ups), and Clash-compatible controller for dashboards like yacd / MetaCubeXD.
+- **Three languages**: English, Simplified Chinese (`zh`), and Russian (`ru`), including the tray menu and installer.
+- **Signed self-updates**: every release ships `update.json` + `update.json.sig` (Ed25519 signature + SHA-256 check).
 
----
+## Themes
 
-## ✨ Features
+| Clean & Soft (Light) | Midnight | 8-bit Arcade |
+|---|---|---|
+| ![](docs/screenshots/home-light.png) | ![](docs/screenshots/home-midnight.png) | ![](docs/screenshots/home-arcade.png) |
 
-<table>
-  <tr>
-    <td width="33%" align="center"><img src="docs/icon-fast.png" width="84"><br><b>Always the fastest</b><br>Times every server several times and moves you to the best one, without cutting your downloads or calls for a tiny gain.</td>
-    <td width="33%" align="center"><img src="docs/icon-stable.png" width="84"><br><b>Built to stay connected</b><br>Spots dead servers, restarts the engine if it gets stuck, recovers from network changes and re-tests after sleep.</td>
-    <td width="33%" align="center"><img src="docs/icon-map.png" width="84"><br><b>Zoomable world map</b><br>See where your servers are and how quick each one is.</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/icon-speed.png" width="84"><br><b>Live speed graph</b><br>Download and upload speed, average ping and peak, right on the main screen.</td>
-    <td align="center"><img src="docs/icon-profiles.png" width="84"><br><b>Many subscriptions</b><br>Add as many as you like. Their servers are combined and the fastest overall wins. Each refreshes by itself.</td>
-    <td align="center"><img src="docs/icon-link.png" width="84"><br><b>Easy import</b><br>Paste from the clipboard, or click a <code>sharkoxy://</code> link on your provider's website. You confirm before anything is added.</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/icon-look.png" width="84"><br><b>Three looks</b><br>Clean &amp; Soft, Midnight, or retro 8-bit Arcade. Switch any time.</td>
-    <td align="center"><img src="docs/icon-update.png" width="84"><br><b>Safe auto-updates</b><br>Every update is signed and verified before it is installed. A "Check for updates" button is in Settings.</td>
-    <td align="center"><img src="docs/icon-cat.png" width="84"><br><b>Friendly</b><br>A shark mascot cheers you on whenever you connect, even automatically, and a cat with a cup of tea tells you what's new after an update.</td>
-  </tr>
-</table>
+| Neon Tokyo | Vigilante | Washi |
+|---|---|---|
+| ![](docs/screenshots/home-tokyo.png) | ![](docs/screenshots/home-vigilante.png) | ![](docs/screenshots/home-washi.png) |
 
-**Also included:** smart routing (sites in China go direct, everything else through the fastest server; or send everything through the proxy), system proxy on/off, share the connection with other devices on your network, custom rules, launch at login, silent installer for scripts and package managers (`/S`), and a tidy uninstaller that restores your Windows proxy settings.
+| Zen | High contrast | Settings |
+|---|---|---|
+| ![](docs/screenshots/home-zen.png) | ![](docs/screenshots/home-contrast.png) | ![](docs/screenshots/settings.png) |
 
-## 🎨 Looks
+## Install (Windows 10/11)
+1. Download **Sharkoxy-Setup-Full.exe** from [Releases](https://github.com/Sharkoxy/sharkoxy/releases) and run it (no admin rights needed). It bundles `sing-box`.
+   - `Sharkoxy-Setup.exe` (without `sing-box`) is also available; Sharkoxy can download the pinned, SHA-256-verified core afterwards, or you can place `sing-box.exe` next to `Sharkoxy.exe`.
+2. **SmartScreen note**: I do not have a commercial code-signing certificate yet, so Windows SmartScreen may show *"Windows protected your PC" / "Unknown publisher"*. This happens for most independent open-source Windows apps until they are signed. Click **More info > Run anyway** only if you downloaded the installer from the official GitHub Releases page.
+3. To fall back to the classic 1.x window for this release, run `Sharkoxy.exe -classic-ui` or set the environment variable `SHARKOXY_CLASSIC_UI=1`.
 
-<p align="center"><img src="docs/themes.png" alt="Clean and Soft, Midnight and 8-bit Arcade themes" width="100%"></p>
+## Build from source
+Requirements: **Go 1.26+**, **Node.js 22+** (with `npm`), and Windows WebView2 Runtime (preinstalled on current Windows 10/11).
 
-<table>
-  <tr>
-    <td width="33%" align="center"><b>Clean &amp; Soft</b><br><sub>The default. Calm, friendly, follows Windows light and dark mode.</sub></td>
-    <td width="33%" align="center"><b>Midnight</b><br><sub>Minimal, monospace, pure black. Nothing but the essentials.</sub></td>
-    <td width="33%" align="center"><b>8-bit Arcade</b><br><sub>Pixel fonts, a pixel map and a mascot that jumps the wall.</sub></td>
-  </tr>
-</table>
+```powershell
+# 1. Build and check the Svelte 5 frontend (i18n, types, Vite bundle, WCAG contrast)
+cd ui/app
+npm ci
+npm run build
+npm run contrast
+cd ../..
 
-### After every update
+# 2. Vet and test the Go backend
+go vet ./...
+go test ./...
 
-<p align="center"><img src="docs/update-popup.gif" alt="Animated pixel cat next to a steaming cup of tea, with the what's new list" width="420"></p>
+# 3. Build Sharkoxy.exe (Windows amd64, pure Go / no cgo)
+$env:GOOS = "windows"
+$env:GOARCH = "amd64"
+$env:CGO_ENABLED = "0"
+go build -tags desktop,production -trimpath -ldflags "-s -w -H windowsgui" -o Sharkoxy.exe .
+```
 
-## 🚀 Get started
+To build the installer: copy `Sharkoxy.exe` to `installer/payload/Sharkoxy.exe`, build `installer/` (see `installer/doc.txt`), then append the pinned official `sing-box` zip (`copy /b Sharkoxy-Setup.exe + sing-box-<ver>-windows-amd64.zip Sharkoxy-Setup-Full.exe`). CI runs all of these steps and signs `update.json` on tag pushes (`.github/workflows/build.yml`).
 
-| Download | What it is |
-|---|---|
-| **[Sharkoxy-Setup-Full.exe](../../releases/latest)** | **Recommended.** The installer with the sing-box engine included. Nothing else to download. |
-| [Sharkoxy-Setup.exe](../../releases/latest) | The smaller installer, without the bundled engine. |
-| [Sharkoxy.exe](../../releases/latest) | The app on its own, for people who want to place it themselves. |
+## How it works
+Sharkoxy generates a `sing-box` configuration (local mixed inbound, one outbound per server, selector), runs `sing-box` as a child process, and drives it through its Clash-compatible API to test servers, switch smoothly, and monitor health. The default window uses Wails v2 + WebView2 to display the embedded Svelte 5 UI (`ui/dist`), talking to the Go backend in-process. The local HTTP API on `127.0.0.1:17800` is protected by a random token and Host check.
 
-1. Download **Sharkoxy-Setup-Full.exe** from the [Releases](../../releases/latest) page and run it.
-2. Windows may say "Windows protected your PC" because the project is new (see the [FAQ](#-faq)). Click **More info**, then **Run anyway**.
-3. Paste your subscription link, press the big button, and watch the shark jump the wall.
+## Status & Contact
+Windows desktop is the active focus for 2.0. Android comes later once the desktop release is solid; see [ROADMAP.md](ROADMAP.md).
 
-Sharkoxy understands share links, Clash profiles and sing-box profiles. The app speaks English, 简体中文 and Русский (Settings → Language), and Clash dashboards and apps can connect to it right away with no extra setting. It needs Windows 10 or 11 with the Microsoft Edge WebView2 runtime, which comes with current Windows.
+Questions, bug reports, or ideas: **bookcollectionforcloud@gmail.com**
 
-**Silent install (scripts):** `Sharkoxy-Setup-Full.exe /S`
-
-## ❓ FAQ
-
-<details>
-<summary><b>Windows says "unknown publisher". Is Sharkoxy safe?</b></summary>
-<br>
-Windows shows that screen for any new app that is not yet code-signed, and a signing certificate costs money. Sharkoxy is fully open source (GPL-3.0) and the releases are built automatically from this repository by GitHub Actions, so you can read exactly what you are running. Newer releases also include a `SHA256SUMS.txt` file so you can check your download. Only download it from this page.
-</details>
-
-<details>
-<summary><b>Where do I get a subscription?</b></summary>
-<br>
-Sharkoxy does not sell or provide servers. You bring your own subscription link from a provider you already use.
-</details>
-
-<details>
-<summary><b>The connection dropped. What does Sharkoxy do?</b></summary>
-<br>
-It checks the connection continuously. If a server dies it moves you to the next fastest one. If the network changes or the engine gets stuck it restarts the engine by itself, and it keeps trying until you disconnect.
-</details>
-
-<details>
-<summary><b>Where is my data?</b></summary>
-<br>
-On your computer, in <code>%APPDATA%\Sharkoxy</code>. Uninstalling asks before deleting it, and always restores your Windows proxy settings.
-</details>
-
-<details>
-<summary><b>Are updates safe?</b></summary>
-<br>
-Yes. Each update is signed with a private key that is not in this repository. The app checks the signature, file size and checksum before installing, and asks before restarting.
-</details>
-
-<details>
-<summary><b>Android and iOS?</b></summary>
-<br>
-Planned. Windows comes first and has to be solid, then Android, then iOS.
-</details>
-
-<details>
-<summary><b>Something is wrong. How do I report it?</b></summary>
-<br>
-Open an <a href="../../issues">issue</a> and attach <code>app.log</code> from <code>%APPDATA%\Sharkoxy</code>.
-</details>
-
-## 🗺️ Roadmap
-
-- [x] Windows app with the engine built in
-- [x] Fastest-server selection, failover and self-healing
-- [x] Multiple subscriptions, clipboard and browser-link import
-- [x] Signed auto-updates with a "what's new" note
-- [x] Three looks, live speed graph, world map
-- [ ] Code-signed installer
-- [ ] Android app
-- [ ] iOS app
-
-## 🔒 Privacy
-
-Sharkoxy has no accounts, ads or analytics, and sends nothing about you to the project. Your subscription links and settings stay on your computer. The app only contacts: your own subscription provider (to refresh servers), GitHub (signed updates and the engine download), ip-api.com (to place your servers on the map) and the sites you test in the Connectivity box. On first launch you choose your language and agree to short terms of use.
-
-## 🛡️ Code signing policy
-
-Release builds are made automatically from this repository by GitHub Actions. Windows may show an "unknown publisher" notice until the project has a code-signing certificate. Only download Sharkoxy from the Releases page of this repository.
-
-## 👋 About
-
-Hi, I'm **Shahriar Rahman**. I made Sharkoxy because I wanted a proxy app that simply stays connected, picks the best server by itself and is pleasant to use. I started it as a side project and I keep improving it a little every day. My story is in **[About Sharkoxy.docx](About%20Sharkoxy.docx)**.
-
-Questions and ideas are welcome in [Issues](../../issues), or by email: bookcollectionforcloud@gmail.com
-
-If Sharkoxy helps you, a ⭐ on this page is the best way to say thanks, and it helps other people find it.
-
-## 📜 License
-
-GPL-3.0. Sharkoxy uses [sing-box](https://github.com/SagerNet/sing-box), see `NOTICE`.
+## License
+GPL-3.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE) for all third-party libraries, fonts, and binaries. Sharkoxy is not affiliated with sing-box, SagerNet, The Tor Project, Karing, or Microsoft.

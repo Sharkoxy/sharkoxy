@@ -1,167 +1,85 @@
-<p align="center">🌐 <a href="README.md">English</a> &nbsp;|&nbsp; <b>简体中文</b> &nbsp;|&nbsp; <a href="README.ru.md">Русский</a></p>
+# Sharkoxy
 
-<p align="center">
-  <img src="docs/banner.gif" alt="Sharkoxy: the shark mascot jumps over the wall" width="100%">
-</p>
+[English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
 
-<p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-FOR%20WINDOWS-00e436?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows"></a>
-</p>
+![Sharkoxy 2.0](docs/banner.gif)
 
-<p align="center">
-  <img src="https://img.shields.io/github/v/release/Sharkoxy/sharkoxy?style=flat-square&color=29adff" alt="Latest release">
-  <img src="https://img.shields.io/github/downloads/Sharkoxy/sharkoxy/total?style=flat-square&color=00e436" alt="Downloads">
-  <img src="https://img.shields.io/github/stars/Sharkoxy/sharkoxy?style=flat-square&color=ffec27" alt="Stars">
-  <img src="https://img.shields.io/github/license/Sharkoxy/sharkoxy?style=flat-square&color=ffa300" alt="GPL-3.0">
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-83769c?style=flat-square&logo=windows&logoColor=white" alt="Windows 10 and 11">
-  <img src="https://img.shields.io/badge/engine-sing--box-ff77a8?style=flat-square" alt="Powered by sing-box">
-</p>
+免费、开源（GPL-3.0）的 Windows 代理客户端，基于 **sing-box** 内核。我为身处中国大陆及类似网络环境的用户开发了 Sharkoxy，只需一个订阅链接即可获得快速、稳定、安静的上网体验。**安装包已内置 sing-box**，安装时无需访问 GitHub。
 
-<h3 align="center">粘贴订阅，按下一个按钮，始终使用最快的服务器。</h3>
+![Sharkoxy 2.0 主界面（深色）](docs/screenshots/home-dark.png)
 
-<p align="center">
-我做了 Sharkoxy，一款免费、开源的 Windows 代理客户端。<br>
-它会测试你的服务器，连接到最快的一个，并在服务器变慢或失效时自动切换。<br>
-没有账号，没有广告，没有追踪。内核已内置。
-</p>
+## 2.0 更新内容
+- **全新桌面窗口**（Wails v2 + Svelte 5 + TypeScript）：顶部为连接按钮与实时速度图，中间并排展示交互式像素世界地图与服务器列表，下方为可隐藏、可排序的小组件。
+- **八种主题外观**：清爽柔和（跟随系统 / 浅色 / 深色）、午夜、8 位街机、霓虹东京、暗夜守护者、和纸、禅、高对比度，并提供适用于旧电脑的 **动画** 开关。
+- **连接明显更快**：优先尝试上次可用的服务器。在与 1.9.1 的隔离对照测试中（同一台电脑、关闭系统代理、113 个节点的订阅），中位连接时间从 **24.9 秒降至 2.0 秒**（第 1 轮）和 **24.7 秒降至 1.5 秒**（第 2 轮）；首次请求从 **25.1 秒降至 2.5 秒**。
+- **切换服务器更冷静**：只在优势持续时才切换，避免来回跳动（第 2 轮测试中切换 **0 次**，旧版为 **5 次**）；若当前服务器连续两次测速极慢，则启用速度保底自动切换。（当前排名仍以延迟为主：第 2 轮证明切换更稳定，但并未证明峰值速度更高。）
+- **修复睡眠误判问题**：修复了每 1～2 分钟误报“从睡眠唤醒”并断开所有连接的漏洞。睡眠检测现在运行在独立的 5 秒心跳上（每 2 分钟最多触发一次）。
+- **稳定性增强**：设置文件损坏时仍能恢复、仅重命名节点的订阅更新不会中断现有连接、连接过程中可以点击 **取消**，并会记住你手动选择的服务器。
+- **新可选功能**（均默认关闭）：
+  - **重连时拦截流量**：连接断开时拦截走系统代理的程序，防止流量在无保护状态下直连。
+  - **Tor 模式**：通过当前服务器再走一层 Tor 网络（服务器只看到加密的 Tor 流量，看不到你访问的网站）。注意：智能路由仍会让国内网站直连；若需全部走 Tor，请切换到“全局”。
+- **保留经典 1.x 窗口作为备用**：本版本仍可通过 `-classic-ui` 启动参数或环境变量 `SHARKOXY_CLASSIC_UI=1` 打开旧窗口。
 
-<p align="center">
-  <a href="#-功能">功能</a> ·
-  <a href="#-外观">外观</a> ·
-  <a href="#-开始使用">开始使用</a> ·
-  <a href="#-常见问题">常见问题</a> ·
-  <a href="#-路线图">路线图</a> ·
-  <a href="#-隐私">隐私</a>
-</p>
+## 主要功能
+- **自动选择最快节点**：优先连接上次可用节点，并发竞速已知较快节点，经由真实代理路径测速，定期及唤醒后自动重测，本地网络恢复后自动重连。
+- **订阅与多配置**：支持 v2ray/base64 链接、sing-box JSON 与 **Clash YAML**（`vmess`、`vless` + Reality、`trojan`、`shadowsocks`、`hysteria2`、`tuic`），多订阅合并，支持 `sharkoxy://`（以及可选的 `clash://` / `sing-box://`）浏览器一键导入。
+- **智能路由**：国内网站直连，其余走代理；支持自定义直连和代理域名列表。
+- **连通性检测**：Google、YouTube、GitHub、ChatGPT、Telegram、百度。
+- **原生 Windows 体验**：状态托盘图标、关闭到托盘、开机自启、进程内设置系统代理（不会弹出 `reg.exe` 黑框），内置 Clash 兼容控制器，可搭配 yacd / MetaCubeXD 使用。
+- **三语界面**：完整支持英文、简体中文和俄语（含托盘菜单与安装程序）。
+- **签名自动更新**：每次发布都会附带 `update.json` 与 `update.json.sig`（Ed25519 签名 + SHA-256 校验）。
 
----
+## 主题预览
 
-## ✨ 功能
+| 清爽柔和（浅色） | 午夜 | 8 位街机 |
+|---|---|---|
+| ![](docs/screenshots/home-light.png) | ![](docs/screenshots/home-midnight.png) | ![](docs/screenshots/home-arcade.png) |
 
-<table>
-  <tr>
-    <td width="33%" align="center"><img src="docs/icon-fast.png" width="84"><br><b>始终最快</b><br>对每个服务器多次测速并切换到最佳服务器，不会为了微小的提升而中断你的下载或通话。</td>
-    <td width="33%" align="center"><img src="docs/icon-stable.png" width="84"><br><b>稳定在线</b><br>发现失效的服务器，内核卡住时自动重启，网络变化后自动恢复，睡眠唤醒后重新测速。</td>
-    <td width="33%" align="center"><img src="docs/icon-map.png" width="84"><br><b>可缩放的世界地图</b><br>查看服务器的位置以及每个服务器的速度。</td>
-  </tr>
-  <tr>
-    <td width="33%" align="center"><img src="docs/icon-speed.png" width="84"><br><b>实时速度图</b><br>主界面直接显示下载和上传速度、平均延迟和峰值。</td>
-    <td width="33%" align="center"><img src="docs/icon-profiles.png" width="84"><br><b>多个订阅</b><br>想加多少加多少。所有服务器会合并，整体最快的获胜。每个订阅自动刷新。</td>
-    <td width="33%" align="center"><img src="docs/icon-link.png" width="84"><br><b>轻松导入</b><br>从剪贴板粘贴，或点击服务商网站上的 <code>sharkoxy://</code> 链接。添加任何内容前都会让你确认。</td>
-  </tr>
-  <tr>
-    <td width="33%" align="center"><img src="docs/icon-look.png" width="84"><br><b>三种外观</b><br>简洁柔和、午夜，或复古 8-bit 街机。随时切换。</td>
-    <td width="33%" align="center"><img src="docs/icon-update.png" width="84"><br><b>安全的自动更新</b><br>每个更新在安装前都会签名并验证。设置里有“检查更新”按钮。</td>
-    <td width="33%" align="center"><img src="docs/icon-cat.png" width="84"><br><b>友好</b><br>连接时（包括自动连接）会有鲨鱼吉祥物为你加油，更新后会有一只喝茶的小猫告诉你有什么新内容。</td>
-  </tr>
-</table>
+| 霓虹东京 | 暗夜守护者 | 和纸 |
+|---|---|---|
+| ![](docs/screenshots/home-tokyo.png) | ![](docs/screenshots/home-vigilante.png) | ![](docs/screenshots/home-washi.png) |
 
-**还包括：** 智能路由（国内网站直连，其余走最快的服务器；或全部走代理）、系统代理开关、与局域网内其他设备共享连接、自定义规则、开机启动、适用于脚本和包管理器的静默安装（`/S`），以及会恢复 Windows 代理设置的整洁卸载程序。 支持 English、简体中文和 Русский，Clash 面板和应用开箱即可连接，无需额外设置。
+| 禅 | 高对比度 | 设置 |
+|---|---|---|
+| ![](docs/screenshots/home-zen.png) | ![](docs/screenshots/home-contrast.png) | ![](docs/screenshots/settings.png) |
 
-## 🎨 外观
+## 安装（Windows 10/11）
+1. 从 [Releases](https://github.com/Sharkoxy/sharkoxy/releases) 下载 **Sharkoxy-Setup-Full.exe** 并运行（无需管理员权限），已内置 `sing-box`。
+   - 也提供不含内核的 `Sharkoxy-Setup.exe`；首次启动时可自动下载已固定版本并通过 SHA-256 校验的内核，或自行将 `sing-box.exe` 放在 `Sharkoxy.exe` 同目录。
+2. **SmartScreen 提示说明**：我目前还没有购买商业代码签名证书，因此 Windows SmartScreen 可能会提示 *“Windows 已保护你的电脑” / “未知发布者”*。这是未签名的独立开源 Windows 软件的常见提示。请确保你从官方 GitHub Releases 页面下载，然后点击 **更多信息 > 仍要运行**。
+3. 如需在本版本退回经典 1.x 窗口，请运行 `Sharkoxy.exe -classic-ui`，或设置环境变量 `SHARKOXY_CLASSIC_UI=1`。
 
-<p align="center"><img src="docs/themes.png" alt="Clean &amp; Soft, Midnight, 8-bit Arcade" width="100%"></p>
+## 从源码构建
+环境要求：**Go 1.26+**、**Node.js 22+**（含 `npm`）以及 Windows WebView2 运行时（新版 Windows 10/11 已自带）。
 
-<table>
-  <tr>
-    <td width="33%" align="center"><b>简洁柔和</b><br><sub>默认外观。平静友好，跟随 Windows 的浅色/深色模式。</sub></td>
-    <td width="33%" align="center"><b>午夜</b><br><sub>极简、等宽字体、纯黑。只保留必要内容。</sub></td>
-    <td width="33%" align="center"><b>8-bit 街机</b><br><sub>像素字体、像素地图，以及会跳过围墙的吉祥物。</sub></td>
-  </tr>
-</table>
+```powershell
+# 1. 构建并检查 Svelte 5 前端（多语言、类型、Vite 打包、WCAG 对比度）
+cd ui/app
+npm ci
+npm run build
+npm run contrast
+cd ../..
 
-### 每次更新之后
+# 2. 检查并测试 Go 后端
+go vet ./...
+go test ./...
 
-<p align="center"><img src="docs/update-popup.gif" alt="Pixel cat with a cup of tea" width="420"></p>
+# 3. 构建 Sharkoxy.exe（Windows amd64，纯 Go / 无需 cgo）
+$env:GOOS = "windows"
+$env:GOARCH = "amd64"
+$env:CGO_ENABLED = "0"
+go build -tags desktop,production -trimpath -ldflags "-s -w -H windowsgui" -o Sharkoxy.exe .
+```
 
-## 🚀 开始使用
+制作安装程序：将 `Sharkoxy.exe` 复制到 `installer/payload/Sharkoxy.exe`，按 `installer/doc.txt` 构建 `installer/`，再将对应版本官方 `sing-box` 压缩包附加到末尾（`copy /b Sharkoxy-Setup.exe + sing-box-<ver>-windows-amd64.zip Sharkoxy-Setup-Full.exe`）。CI 会在推送标签时自动执行以上步骤并签名 `update.json`（见 `.github/workflows/build.yml`）。
 
-| 下载 | 说明 |
-|---|---|
-| **[Sharkoxy-Setup-Full.exe](../../releases/latest)** | **推荐。** 内置 sing-box 内核的安装程序，无需再下载其他东西。 |
-| [Sharkoxy-Setup.exe](../../releases/latest) | 较小的安装程序，不含内置内核。 |
-| [Sharkoxy.exe](../../releases/latest) | 单独的应用，适合想自己放置的人。 |
+## 工作原理
+Sharkoxy 生成 `sing-box` 配置（本地 mixed 入站、每个服务器对应一个出站及选择器），作为子进程运行 `sing-box`，并通过 Clash 兼容 API 测速、切换和健康检查。默认窗口使用 Wails v2 + WebView2 渲染内嵌的 Svelte 5 界面（`ui/dist`），在进程内与 Go 后端通信；本地 HTTP API（`127.0.0.1:17800`）受随机令牌与 Host 校验保护。
 
-1. 从 [Releases](../../releases/latest) 页面下载 **Sharkoxy-Setup-Full.exe** 并运行。
-2. 因为项目较新，Windows 可能提示“Windows 已保护你的电脑”（见[常见问题](#-常见问题)）。点击**更多信息**，再点**仍要运行**。
-3. 首次启动时选择语言并同意使用条款。然后粘贴订阅链接，按下大按钮，看鲨鱼跳过围墙。
+## 状态与联系
+2.0 当前专注于 Windows 桌面端；Android 版本将在桌面端完善后继续推进，详见 [ROADMAP.md](ROADMAP.md)。
 
-Sharkoxy 支持分享链接、Clash 配置和 sing-box 配置。需要 Windows 10 或 11 以及 Microsoft Edge WebView2 运行时（新版 Windows 已自带）。
+问题反馈、建议或联系我：**bookcollectionforcloud@gmail.com**
 
-**静默安装（脚本）：** `Sharkoxy-Setup-Full.exe /S`
-
-## ❓ 常见问题
-
-<details>
-<summary><b>Windows 提示“未知发布者”。Sharkoxy 安全吗？</b></summary>
-<br>
-新应用只要还没有代码签名，Windows 就会显示这个提示，而签名证书需要花钱。Sharkoxy 完全开源（GPL-3.0），发布版本由 GitHub Actions 从本仓库自动构建，你可以看到自己运行的究竟是什么。新版本还附带 `SHA256SUMS.txt` 文件，方便你校验下载内容。请只从本页面下载。
-</details>
-
-<details>
-<summary><b>订阅从哪里获得？</b></summary>
-<br>
-Sharkoxy 不出售也不提供服务器。请使用你已有服务商提供的订阅链接。
-</details>
-
-<details>
-<summary><b>连接断了，Sharkoxy 会怎么做？</b></summary>
-<br>
-它会持续检查连接。服务器失效时会切换到下一个最快的服务器；网络变化或内核卡住时会自动重启内核，并持续尝试直到你手动断开。
-</details>
-
-<details>
-<summary><b>我的数据在哪里？</b></summary>
-<br>
-在你的电脑上，位于 <code>%APPDATA%\Sharkoxy</code>。卸载时会先询问再删除，并且总会恢复你的 Windows 代理设置。
-</details>
-
-<details>
-<summary><b>更新安全吗？</b></summary>
-<br>
-安全。每个更新都用不在本仓库中的私钥签名。应用会在安装前检查签名、文件大小和校验和，并在重启前询问你。
-</details>
-
-<details>
-<summary><b>有 Android 和 iOS 版吗？</b></summary>
-<br>
-计划中。先把 Windows 版做扎实，然后是 Android，再是 iOS。
-</details>
-
-<details>
-<summary><b>出问题了，怎么反馈？</b></summary>
-<br>
-请提交 <a href="../../issues">issue</a>，并附上 <code>%APPDATA%\Sharkoxy</code> 中的 <code>app.log</code>。
-</details>
-
-## 🗺️ 路线图
-
-- [x] 带内置内核的 Windows 应用
-- [x] 最快服务器选择、故障切换和自我修复
-- [x] 多个订阅，剪贴板和浏览器链接导入
-- [x] 带“更新内容”提示的签名自动更新
-- [x] 三种外观、实时速度图、世界地图
-- [x] 简体中文和俄语界面
-- [ ] 代码签名的安装程序
-- [ ] Android 应用
-- [ ] iOS 应用
-
-## 🔒 隐私
-
-Sharkoxy 没有账号、广告或统计分析，也不会向项目发送任何关于你的信息。订阅链接和设置都保存在你的电脑上。应用只会连接：你自己的订阅服务商（刷新服务器）、GitHub（签名更新和内核下载）、ip-api.com（用于在地图上显示服务器位置），以及你在“连通性测试”中检测的网站。首次启动时你需要选择语言并同意简短的使用条款。
-
-## 🛡️ 代码签名说明
-
-发布版本由 GitHub Actions 从本仓库自动构建。在项目拥有代码签名证书之前，Windows 可能显示“未知发布者”提示。请只从本仓库的 Releases 页面下载 Sharkoxy。
-
-## 👋 关于
-
-你好，我是 **Shahriar Rahman**。我做 Sharkoxy 是因为我想要一个能一直保持连接、自动选择最佳服务器、用起来也舒服的代理应用。它起初是个业余项目，我每天都在一点点改进。我的故事在 **[About Sharkoxy.docx](About%20Sharkoxy.docx)** 里。
-
-欢迎在 [Issues](../../issues) 中提问或提出想法，也可以发邮件：bookcollectionforcloud@gmail.com
-
-如果 Sharkoxy 对你有帮助，在本页点一个 ⭐ 就是最好的感谢，也能帮助更多人发现它。
-
-## 📜 许可证
-
-GPL-3.0。Sharkoxy 使用 [sing-box](https://github.com/SagerNet/sing-box)，见 `NOTICE`。
+## 许可证
+GPL-3.0 — 详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)（列出全部第三方库、字体与二进制组件）。Sharkoxy 与 sing-box、SagerNet、The Tor Project、Karing 及 Microsoft 无隶属关系。

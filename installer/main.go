@@ -28,8 +28,11 @@ var appIco []byte
 const (
 	appName   = "Sharkoxy"
 	uninstKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Sharkoxy`
-	version   = "1.9.1"
 )
+
+// A var (not const) so a local pre-release installer can be labelled with
+// -ldflags "-X main.version=1.99.1" (the linker symbol path for a package main build).
+var version = "2.0.0"
 
 var (
 	user32     = syscall.NewLazyDLL("user32.dll")
@@ -74,13 +77,14 @@ var words = map[string][2]string{
 	"Install failed:":        {"安装失败：", "Не удалось установить:"},
 	"Sharkoxy is installed.": {"Sharkoxy 已安装。", "Sharkoxy установлен."},
 	"Note: sing-box.exe was not included. Sharkoxy will ask to download it on first start.": {"注意：未包含 sing-box.exe。首次启动时 Sharkoxy 会提示下载。", "Примечание: sing-box.exe не входит в комплект. Sharkoxy предложит скачать его при первом запуске."},
-	"Start it now?": {"现在启动吗？", "Запустить сейчас?"},
+	"Launch Sharkoxy now?":                                   {"现在启动 Sharkoxy 吗？", "Запустить Sharkoxy сейчас?"},
 	"Also delete your profiles, settings and logs?":          {"同时删除您的订阅、设置和日志吗？", "Также удалить ваши профили, настройки и журналы?"},
 	"Choose No to keep them (handy if you reinstall later).": {"选择“否”可保留（以后重新安装时很方便）。", "Выберите «Нет», чтобы сохранить их (удобно при повторной установке)."},
 	"Sharkoxy was removed from this PC.":                     {"Sharkoxy 已从此电脑中移除。", "Sharkoxy удалён с этого компьютера."},
 	"Your settings are kept in:":                             {"您的设置保存在：", "Ваши настройки сохранены в:"},
 	"Remove Sharkoxy from this PC?":                          {"要从此电脑中移除 Sharkoxy 吗？", "Удалить Sharkoxy с этого компьютера?"},
 	"The bundled sing-box files could not be unpacked:":      {"无法解压内置的 sing-box 文件：", "Не удалось распаковать встроенные файлы sing-box:"},
+	"The bundled engine did not match the expected checksum, so it was not installed. Sharkoxy will ask to download it on first start.": {"内置引擎与预期校验值不符，因此未安装。首次启动时 Sharkoxy 会提示下载。", "Встроенный движок не совпал с ожидаемой контрольной суммой и не был установлен. При первом запуске Sharkoxy предложит скачать его."},
 }
 
 // L returns s in the Windows display language (English when there is no translation).
@@ -137,13 +141,39 @@ func makeShortcut(lnk, target, icon string) error {
 	return hidden("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script).Run()
 }
 
+func readControlToken() string {
+	dir := os.Getenv("SHARKOXY_DATA")
+	if dir == "" {
+		dir = filepath.Join(os.Getenv("APPDATA"), appName)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "control.token"))
+	if err != nil {
+		return ""
+	}
+	s := strings.TrimSpace(string(b))
+	if len(s) < 16 || len(s) > 128 {
+		return ""
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return ""
+		}
+	}
+	return s
+}
+
 // quitApp asks a running Sharkoxy to close itself (it restores the system proxy and removes its tray icon),
 // then falls back to killing it.
 func quitApp() {
 	// a bare HTTP request keeps the installer small (no net/http)
 	if c, err := net.DialTimeout("tcp", "127.0.0.1:17800", 800*time.Millisecond); err == nil {
 		_ = c.SetDeadline(time.Now().Add(2 * time.Second))
-		_, _ = c.Write([]byte("POST /_quit HTTP/1.1\r\nHost: 127.0.0.1:17800\r\nX-Sharkoxy: 1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))
+		hdr := "POST /_quit HTTP/1.1\r\nHost: 127.0.0.1:17800\r\nX-Sharkoxy: 1\r\n"
+		if tok := readControlToken(); tok != "" {
+			hdr += "X-Token: " + tok + "\r\n"
+		}
+		_, _ = c.Write([]byte(hdr + "Content-Length: 0\r\nConnection: close\r\n\r\n"))
 		buf := make([]byte, 64)
 		_, _ = c.Read(buf)
 		c.Close()
@@ -190,10 +220,14 @@ func install() error {
 	ico := filepath.Join(dir, "Sharkoxy.ico")
 	_ = os.WriteFile(ico, appIco, 0o644)
 
-	// core bundled into this installer (zip appended to the exe)
+	// core bundled into this installer (zip appended to the exe). Only the official, hash-pinned zip is
+	// trusted: a local program could append another zip to the downloaded installer before it is run.
 	bundled := false
 	if self, err := os.Executable(); err == nil {
-		if ok, err := extractTrailer(self, dir); err != nil {
+		sum, herr := trailerSHA256(self)
+		if herr == nil && sum != "" && sum != bundledZipSHA256 {
+			msgBox("Sharkoxy Setup", L("The bundled engine did not match the expected checksum, so it was not installed. Sharkoxy will ask to download it on first start."), mbOK|mbIconError)
+		} else if ok, err := extractTrailer(self, dir); err != nil {
 			msgBox("Sharkoxy Setup", L("The bundled sing-box files could not be unpacked:")+"\n"+err.Error(), mbOK|mbIconError)
 		} else {
 			bundled = ok
@@ -283,7 +317,7 @@ func main() {
 	if _, err := os.Stat(filepath.Join(installDir(), "sing-box.exe")); err != nil {
 		note = "\n\n" + L("Note: sing-box.exe was not included. Sharkoxy will ask to download it on first start.")
 	}
-	if !silent && msgBox("Sharkoxy Setup", L("Sharkoxy is installed.")+note+"\n\n"+L("Start it now?"), mbYesNo|mbIconInfo) == idYes {
+	if !silent && msgBox("Sharkoxy Setup", L("Sharkoxy is installed.")+note+"\n\n"+L("Launch Sharkoxy now?"), mbYesNo|mbIconInfo) == idYes {
 		_ = exec.Command(filepath.Join(installDir(), "Sharkoxy.exe")).Start()
 	}
 }

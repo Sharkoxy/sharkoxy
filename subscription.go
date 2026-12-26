@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -15,7 +16,8 @@ import (
 
 // Node is one proxy server, already converted to a sing-box outbound.
 type Node struct {
-	ID     string
+	ID     string // position in the current list (n001...), changes when the subscription changes
+	Key    string // stable hash of the link: remembers the server across refreshes and restarts
 	Name   string
 	Type   string // short label shown in the UI
 	Server string
@@ -444,9 +446,18 @@ func nodesFromSingboxJSON(b []byte) []Node {
 func assignIDs(nodes []Node) {
 	for i := range nodes {
 		nodes[i].ID = fmt.Sprintf("n%03d", i+1)
+		k := nodes[i].Link
+		if k == "" {
+			k = fmt.Sprint(nodes[i].Type, nodes[i].Server, nodes[i].Port, nodes[i].Name)
+		}
+		nodes[i].Key = nodeKey(k)
 		nodes[i].Geo = guessLocation(nodes[i].Name)
 	}
 }
+
+// A subscription body is capped at 16 MB; cap how many servers one import can create so a hostile link
+// cannot turn that into a giant engine config or a long freeze. Real subscriptions are far below this.
+const maxNodes = 2000
 
 func parseBody(body string) ([]Node, error) {
 	s := strings.TrimSpace(strings.TrimPrefix(body, "\ufeff"))
@@ -454,6 +465,9 @@ func parseBody(body string) ([]Node, error) {
 		nodes := nodesFromSingboxJSON([]byte(s))
 		if len(nodes) == 0 {
 			return nil, errors.New("no usable outbounds in that JSON")
+		}
+		if len(nodes) > maxNodes {
+			nodes = nodes[:maxNodes]
 		}
 		assignIDs(nodes)
 		return nodes, nil
@@ -469,6 +483,9 @@ func parseBody(body string) ([]Node, error) {
 	var nodes []Node
 	skipped := 0
 	for _, line := range strings.FieldsFunc(s, func(r rune) bool { return r == '\n' || r == '\r' }) {
+		if len(nodes) >= maxNodes {
+			break
+		}
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
@@ -487,16 +504,20 @@ func parseBody(body string) ([]Node, error) {
 	return nodes, nil
 }
 
-func httpGet(u, ua string) ([]byte, error) {
+func httpGet(u, ua string, proxyPort int) ([]byte, error) {
 	c := &http.Client{Timeout: 25 * time.Second}
+	if proxyPort > 0 {
+		pu, _ := url.Parse("http://127.0.0.1:" + itoa(proxyPort))
+		c.Transport = &http.Transport{Proxy: http.ProxyURL(pu), DisableKeepAlives: true}
+	}
 	req, err := http.NewRequest("GET", u, nil)
 	if err != nil {
-		return nil, err
+		return nil, noURL(err)
 	}
 	req.Header.Set("User-Agent", ua)
 	resp, err := c.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, noURL(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
@@ -509,16 +530,67 @@ func isURLInput(in string) bool {
 	return !strings.ContainsAny(in, "\r\n") && (strings.HasPrefix(in, "http://") || strings.HasPrefix(in, "https://"))
 }
 
-// loadSubscription accepts a subscription URL or pasted share links.
-func loadSubscription(input string) ([]Node, error) {
-	in := strings.TrimSpace(input)
+// noURL drops the address from a request error: a subscription link is a password, and errors reach the log.
+func noURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return fmt.Errorf("could not load the subscription: %w", ue.Err)
+	}
+	return err
+}
+
+// loadSubscription fetches directly first and, when that is blocked and we are connected, through our own proxy.
+func (a *App) loadSubscription(input string) ([]Node, error) {
+	nodes, err := loadSubscription(input, 0)
+	if err == nil || !isURLInput(cleanInput(input)) {
+		return nodes, err
+	}
+	a.mu.Lock()
+	port := 0
+	if a.running && a.active != "" {
+		port = a.mixed
+	}
+	a.mu.Unlock()
+	if port > 0 {
+		if n2, err2 := loadSubscription(input, port); err2 == nil {
+			return n2, nil
+		}
+	}
+	return nil, err
+}
+
+// sameServers: the two lists give the engine the same servers in the same order; only labels may differ
+// (providers put "12 GB left" into server names, which used to restart the engine on every update).
+func sameServers(x, y []string) bool {
+	if sameLinks(x, y) {
+		return true
+	}
+	if len(x) != len(y) {
+		return false
+	}
+	for i := range x {
+		if x[i] == y[i] {
+			continue
+		}
+		p, err1 := parseLink(x[i])
+		q, err2 := parseLink(y[i])
+		if err1 != nil || err2 != nil || !reflect.DeepEqual(p.Out, q.Out) {
+			return false
+		}
+	}
+	return true
+}
+
+// loadSubscription accepts a subscription URL or pasted share links (proxyPort 0 = fetch directly).
+func loadSubscription(input string, proxyPort int) ([]Node, error) {
+	in := cleanInput(input)
 	if in == "" {
 		return nil, errors.New("paste a subscription link first")
 	}
 	if !isURLInput(in) {
 		return parseBody(in)
 	}
-	b, err := httpGet(in, "v2rayN/7.2.0")
+	b, err := httpGet(in, "v2rayN/7.2.0", proxyPort)
 	if err != nil {
 		return nil, err
 	}
@@ -527,7 +599,7 @@ func loadSubscription(input string) ([]Node, error) {
 		return nodes, nil
 	}
 	// some providers only hand out a usable list to Clash clients
-	if b2, err2 := httpGet(in, "clash.meta"); err2 == nil {
+	if b2, err2 := httpGet(in, "clash.meta", proxyPort); err2 == nil {
 		if n2, e2 := parseBody(string(b2)); e2 == nil {
 			return n2, nil
 		}
@@ -544,4 +616,22 @@ func nodesFromLinks(links []string) []Node {
 	}
 	assignIDs(nodes)
 	return nodes
+}
+
+// cleanInput trims the text and repairs a link that was pasted twice in a row
+// (https://x/a?u=1https://x/a?u=1 becomes https://x/a?u=1).
+func cleanInput(input string) string {
+	in := strings.TrimSpace(input)
+	if !isURLInput(in) {
+		return in
+	}
+	for _, p := range []string{"https://", "http://"} {
+		if i := strings.Index(in[len(p):], p); i >= 0 && strings.HasPrefix(in, p) {
+			return in[:len(p)+i]
+		}
+	}
+	if i := strings.Index(in[7:], "https://"); i >= 0 {
+		return in[:7+i]
+	}
+	return in
 }

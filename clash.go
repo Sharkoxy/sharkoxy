@@ -220,6 +220,9 @@ func parseClash(text string) ([]Node, error) {
 	var nodes []Node
 	skipped := 0
 	for _, it := range items {
+		if len(nodes) >= maxNodes {
+			break
+		}
 		if n, err := clashToNode(it); err == nil {
 			nodes = append(nodes, n)
 		} else {

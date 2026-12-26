@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-accent="blue">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Sharkoxy</title>
+    <script>
+      // Pick the theme before the first paint so the window never flashes the wrong colours.
+      (function () {
+        var d = document.documentElement,
+          q = new URLSearchParams(location.search);
+        var t = q.get('theme') || localStorage.getItem('sx.theme') || 'system';
+        if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        d.dataset.theme = t;
+        d.dataset.accent = q.get('accent') || localStorage.getItem('sx.accent') || 'blue';
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

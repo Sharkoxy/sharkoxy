@@ -3,6 +3,11 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -113,7 +118,7 @@ func TestSingboxJSONAndClash(t *testing.T) {
 func TestBuildConfig(t *testing.T) {
 	nodes, _ := parseBody("trojan://p@a.example.com:443#A\ntrojan://p@b.example.com:443#B\n")
 	for _, ver := range []string{"1.11.4", "1.12.0", "1.14.1", ""} {
-		raw, err := buildConfig(nodes, defaultSettings(), 17890, 19090, "sec", ver)
+		raw, err := buildConfig(nodes, defaultSettings(), 17890, 19090, 17891, "sec", ver, torPorts{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -196,7 +201,7 @@ func TestCleanDomainsAndRules(t *testing.T) {
 	set.LAN = true
 	set.DirectList = "school.edu.cn"
 	set.ProxyList = "keepme.cn"
-	raw, err := buildConfig(nodes, set, 1, 2, "s", "1.12.0")
+	raw, err := buildConfig(nodes, set, 1, 2, 0, "s", "1.12.0", torPorts{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,5 +358,95 @@ func TestParseDeepLink(t *testing.T) {
 		if _, _, err := parseDeepLink(bad); err == nil {
 			t.Errorf("accepted %s", bad)
 		}
+	}
+}
+
+func TestCleanInput(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://a.com/x?u=1":                      "https://a.com/x?u=1",
+		" https://a.com/x?u=1https://a.com/x?u=1 ": "https://a.com/x?u=1",
+		"http://a.com/x?u=1https://a.com/x?u=1":    "http://a.com/x?u=1",
+		"vless://abc":                              "vless://abc",
+	} {
+		if got := cleanInput(in); got != want {
+			t.Errorf("cleanInput(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestConfigPassesSingboxCheck validates the generated config with the real engine when one is available
+// (SHARKOXY_CORE, or the installed copy on Windows). Skipped otherwise, so CI without a core stays green.
+func TestConfigPassesSingboxCheck(t *testing.T) {
+	exe := os.Getenv("SHARKOXY_CORE")
+	if exe == "" {
+		exe = filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Sharkoxy", coreName())
+	}
+	if _, err := os.Stat(exe); err != nil {
+		t.Skip("no sing-box binary; set SHARKOXY_CORE to run this test")
+	}
+	nodes, _ := parseBody("trojan://p@a.example.com:443#A\nhysteria2://pw@b.example.com:443?sni=b.example.com#B\n")
+	set := defaultSettings()
+	set.DirectList, set.ProxyList = "example.cn", "example.org"
+	raw, err := buildConfig(nodes, set, 17890, 19090, 17891, "sec", coreVersion(exe), torPorts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(p, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command(exe, "check", "-c", p).CombinedOutput(); err != nil || strings.TrimSpace(string(out)) != "" {
+		t.Fatalf("sing-box check: %v\n%s", err, out)
+	}
+	if !strings.Contains(string(raw), `"probe-in"`) || !strings.Contains(string(raw), probeSelector) {
+		t.Fatal("speed-test port or selector missing")
+	}
+}
+
+// The Clash controller listens on loopback only and never allows every web origin.
+func TestClashControllerLocked(t *testing.T) {
+	nodes, _ := parseBody("trojan://p@a.example.com:443#A\n")
+	for _, on := range []bool{true, false} {
+		set := defaultSettings()
+		set.ClashAPI = on
+		raw, _ := buildConfig(nodes, set, 1, 9090, 0, "s", "1.14.4", torPorts{})
+		var cfg struct {
+			Experimental struct {
+				Clash map[string]any `json:"clash_api"`
+			} `json:"experimental"`
+		}
+		_ = json.Unmarshal(raw, &cfg)
+		c := cfg.Experimental.Clash
+		if c["external_controller"] != "127.0.0.1:9090" {
+			t.Fatalf("controller bound to %v", c["external_controller"])
+		}
+		if strings.Contains(fmt.Sprint(c["access_control_allow_origin"]), "*") {
+			t.Fatal("open CORS")
+		}
+		if _, has := c["access_control_allow_origin"]; has != on {
+			t.Fatalf("dashboards on=%v but origins present=%v", on, has)
+		}
+	}
+	if s := loadSettingsFrom(t); !s.ClashAPI || len(s.APISecret) < 32 {
+		t.Fatalf("defaults: clash %v secret len %d", s.ClashAPI, len(s.APISecret))
+	}
+}
+
+func loadSettingsFrom(t *testing.T) Settings {
+	old := dataDir
+	dataDir = t.TempDir()
+	defer func() { dataDir = old }()
+	return loadSettings()
+}
+
+// The removed "public servers" profile of the 2.0 test builds must never turn into the user's own servers.
+func TestPublicProfileDropped(t *testing.T) {
+	s := Settings{Profiles: []Profile{
+		{ID: "a", Name: "Mine", Links: []string{"trojan://x@h:1"}},
+		{ID: "b", Name: "Public servers", Input: "public:", Links: []string{"trojan://y@h:2"}},
+	}}
+	migrateProfiles(&s)
+	if len(s.Profiles) != 1 || s.Profiles[0].ID != "a" {
+		t.Fatalf("got %+v", s.Profiles)
 	}
 }

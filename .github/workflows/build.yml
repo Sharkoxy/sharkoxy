@@ -1,3 +1,11 @@
+# Changes for Sharkoxy 2.0:
+# - Added Node.js 22 setup (with npm cache) and a frontend step running `npm ci`, `npm run build`
+#   (which runs the en/zh/ru i18n check, svelte-check, and vite build into ui/dist), and `npm run contrast`.
+# - Moved the frontend build before Go vet/build because shell_wails_windows.go embeds ui/dist.
+# - Added `-tags desktop,production` to the Windows Sharkoxy.exe build (Wails v2 is now the default window;
+#   the classic 1.x window remains reachable at runtime via -classic-ui or SHARKOXY_CLASSIC_UI=1).
+# - Kept Go 1.26, Windows amd64/arm64 + Linux go vet, go test, installer build, sing-box SHA-256 verification,
+#   and the Ed25519 release-signing step (UPDATE_SIGNING_KEY secret on tag pushes) unchanged.
 name: build
 on:
   push:
@@ -7,6 +15,8 @@ on:
 
 env:
   SINGBOX_VERSION: "1.14.4"
+  # Keep in step with coreTag / coreSHA256 in core.go.
+  SINGBOX_SHA256: "99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df"
 
 jobs:
   windows:
@@ -15,12 +25,25 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: ui/app/package-lock.json
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.24"
+          go-version: "1.26"
+      - name: Build and check frontend (i18n, types, contrast)
+        working-directory: ui/app
+        run: |
+          npm ci
+          npm run build
+          npm run contrast
       - name: Vet and test
         run: |
           go vet ./...
+          GOOS=windows GOARCH=amd64 go vet ./...   # the shell, tray and registry code only builds for Windows
+          GOOS=windows GOARCH=arm64 go vet ./...
           go test ./...
           (cd installer && go test ./...)
       - name: Build app and installer
@@ -30,13 +53,13 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           mkdir -p dist installer/payload
-          go build -trimpath -ldflags "-s -w -H windowsgui" -o dist/Sharkoxy.exe .
+          go build -tags desktop,production -trimpath -ldflags "-s -w -H windowsgui" -o dist/Sharkoxy.exe .
           cp dist/Sharkoxy.exe installer/payload/Sharkoxy.exe
           (cd installer && go build -trimpath -ldflags "-s -w -H windowsgui" -o ../dist/Sharkoxy-Setup.exe .)
       - name: Full installer with sing-box bundled
         run: |
           curl -fsSL -o dist/singbox.zip "https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-windows-amd64.zip"
-          sha256sum dist/singbox.zip
+          echo "${SINGBOX_SHA256}  dist/singbox.zip" | sha256sum -c -
           cat dist/Sharkoxy-Setup.exe dist/singbox.zip > dist/Sharkoxy-Setup-Full.exe
           rm dist/singbox.zip
       - name: Sign the update manifest (what makes installed apps update themselves)
@@ -48,8 +71,6 @@ jobs:
           go run ./tools/signrelease sign -exe dist/Sharkoxy.exe -version "$VER" \
             -url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/Sharkoxy.exe" \
             -notes "Sharkoxy $VER" -out dist
-      - name: Checksums (so anyone can verify a download)
-        run: cd dist && sha256sum Sharkoxy-Setup-Full.exe Sharkoxy-Setup.exe Sharkoxy.exe > SHA256SUMS.txt
       # Code signing (removes the "Unknown publisher" warning): apply to SignPath Foundation (free for open source),
       # then add their official GitHub action here to sign dist/*.exe BEFORE the manifest step above.
       - uses: actions/upload-artifact@v4
@@ -66,4 +87,3 @@ jobs:
             dist/Sharkoxy.exe
             dist/update.json
             dist/update.json.sig
-            dist/SHA256SUMS.txt

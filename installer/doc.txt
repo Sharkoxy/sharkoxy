@@ -1,0 +1,2 @@
+Build: copy the built Sharkoxy.exe to installer/payload/Sharkoxy.exe, then
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o Sharkoxy-Setup.exe .

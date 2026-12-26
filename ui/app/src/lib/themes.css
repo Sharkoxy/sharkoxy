@@ -1,0 +1,524 @@
+/* Sharkoxy's three original looks from 1.9.1 (Phase 2c): Clean & Soft (light and dark), Midnight,
+   8-bit Arcade. Taken from the old stylesheet; translucent colours there are flattened to the hex
+   they produced on the old background. Where an old pair failed WCAG AA the smallest change was
+   made; the old value is kept in a trailing comment. Same token names as tokens.css, plus the
+   --theme-* shape tokens and --shark-* mascot colours (the PICO-8 palette of the pixel shark).
+   Colour blocks follow the tokens.css rule: one `--name: #hex;` per line. */
+
+@font-face {
+  font-family: 'Press Start 2P';
+  src: url('../assets/fonts/PressStart2P.woff2') format('woff2');
+  font-display: swap;
+}
+
+/* ---- Clean & Soft, light (old html[data-theme="apple"]) -------------------------------------- */
+
+[data-theme='clean-light'] {
+  color-scheme: light;
+  --color-window: #f2f2f7;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-sunken: #e9e9ee;
+  --color-surface-hover: #ececf0;
+  --color-surface-pressed: #e1e1e6;
+  --color-text: #1d1d1f;
+  --color-text-muted: #636366; /* old #6e6e73 */
+  --color-text-disabled: #a1a1a6;
+  --color-border: #dcdce0;
+  --color-border-strong: #8e8e93;
+  --color-success: #1d7a34; /* old #34c759 */
+  --color-success-surface: #e3f7e8;
+  --color-warning: #a05a00; /* old #ff9500 */
+  --color-warning-surface: #fff2df;
+  --color-danger: #d70015; /* old #ff3b30 */
+  --color-danger-surface: #ffe9e7;
+  --color-accent: #0068d9; /* old #007aff */
+  --color-accent-hover: #0060c8;
+  --color-accent-text: #0062cc; /* old #007aff */
+  --color-on-accent: #ffffff;
+  --color-chart-up: #007aff;
+}
+
+/* ---- Clean & Soft, dark (old apple + prefers-color-scheme: dark) ----------------------------- */
+
+[data-theme='clean-dark'] {
+  color-scheme: dark;
+  --color-window: #000000;
+  --color-surface: #1c1c1e;
+  --color-surface-raised: #242426;
+  --color-surface-sunken: #121213;
+  --color-surface-hover: #2c2c2e;
+  --color-surface-pressed: #3a3a3c;
+  --color-text: #f5f5f7;
+  --color-text-muted: #98989f;
+  --color-text-disabled: #636366;
+  --color-border: #38383a;
+  --color-border-strong: #7c7c80;
+  --color-success: #30d158;
+  --color-success-surface: #0f2e18;
+  --color-warning: #ff9f0a;
+  --color-warning-surface: #2e2210;
+  --color-danger: #ff6961; /* old #ff453a */
+  --color-danger-surface: #331513;
+  --color-accent: #0a84ff;
+  --color-accent-hover: #409cff;
+  --color-accent-text: #4ba3ff; /* old #0a84ff */
+  --color-on-accent: #000000; /* old #ffffff */
+  --color-chart-up: #0a84ff;
+}
+
+/* ---- Midnight (old data-tone="void"): pure black, minimal ------------------------------------ */
+
+[data-theme='midnight'] {
+  color-scheme: dark;
+  --color-window: #000000;
+  --color-surface: #0b0b0b;
+  --color-surface-raised: #111111;
+  --color-surface-sunken: #050505;
+  --color-surface-hover: #161616;
+  --color-surface-pressed: #1c1c1c;
+  --color-text: #e6e6e6;
+  --color-text-muted: #8a8a8a;
+  --color-text-disabled: #555555;
+  --color-border: #1c1c1c;
+  --color-border-strong: #666666; /* old #2a2a2a */
+  --color-success: #3ddc84;
+  --color-success-surface: #0c1f14;
+  --color-warning: #c9a227;
+  --color-warning-surface: #1d1808;
+  --color-danger: #e5484d;
+  --color-danger-surface: #1f0c0d;
+  --color-accent: #e6e6e6;
+  --color-accent-hover: #ffffff;
+  --color-accent-text: #e6e6e6;
+  --color-on-accent: #000000;
+  --color-chart-up: #8a8a8a;
+}
+
+/* ---- 8-bit Arcade (the old base CSS): PICO-8 palette, black outlines --------------------------- */
+
+[data-theme='arcade'] {
+  color-scheme: dark;
+  --color-window: #0c0a1f;
+  --color-surface: #1d2b53;
+  --color-surface-raised: #16204a;
+  --color-surface-sunken: #0a0f2e;
+  --color-surface-hover: #253566;
+  --color-surface-pressed: #2d3d73;
+  --color-text: #fff1e8;
+  --color-text-muted: #a9a4c4;
+  --color-text-disabled: #6d6890;
+  --color-border: #000000;
+  --color-border-strong: #83769c;
+  --color-success: #00e436;
+  --color-success-surface: #0a2a1a;
+  --color-warning: #ffa300;
+  --color-warning-surface: #2a1e0a;
+  --color-danger: #ff6b8b; /* old #ff004d */
+  --color-danger-surface: #2a0a1a;
+  --color-accent: #ffec27;
+  --color-accent-hover: #fff36b;
+  --color-accent-text: #ffec27;
+  --color-on-accent: #000000;
+  --color-chart-up: #29adff;
+}
+
+/* ---- mascot palette (same pixel shark in every theme) ------------------------------------------ */
+
+[data-theme='clean-light'],
+[data-theme='clean-dark'],
+[data-theme='midnight'],
+[data-theme='arcade'] {
+  --shark-ink: #1d2b53;
+  --shark-body: #29adff;
+  --shark-light: #83d6ff;
+  --shark-belly: #fff1e8;
+  --shark-cheek: #ff004d;
+  --shark-backdrop: #7e2553;
+}
+
+/* ---- shape and type tokens ------------------------------------------------------------------- */
+
+[data-theme='clean-light'],
+[data-theme='clean-dark'] {
+  --theme-border-width: 1px;
+  --theme-radius-card: 20px;
+  --theme-radius-control: 10px;
+  --theme-button-edge: 0px;
+  --theme-button-press: 0px; /* buttons scale to .96 instead of moving down */
+  --theme-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 10px 30px rgba(0, 0, 0, 0.07);
+  --theme-blur: saturate(170%) blur(26px);
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Microsoft YaHei UI', sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, 'Microsoft YaHei UI', sans-serif;
+}
+
+[data-theme='clean-dark'] {
+  --theme-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 34px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme='midnight'] {
+  --theme-border-width: 1px;
+  --theme-radius-card: 14px;
+  --theme-radius-control: 8px;
+  --theme-button-edge: 0px;
+  --theme-button-press: 0px;
+  --theme-shadow: none;
+  --theme-blur: none;
+  --theme-status-tracking: 0.14em; /* ONLINE / OFFLINE in spaced capitals */
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Microsoft YaHei UI', sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, 'Microsoft YaHei UI', sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, 'Microsoft YaHei UI', monospace;
+}
+
+[data-theme='arcade'] {
+  --theme-border-width: 4px; /* card frame, old --bd ring */
+  --theme-outline-width: 3px; /* black ring round buttons */
+  --theme-radius-card: 0;
+  --theme-radius-control: 0;
+  --theme-button-edge: 4px; /* inset bevel: dark bottom-right, light top-left */
+  --theme-button-press: 3px;
+  --theme-button-bevel: inset -4px -4px 0 rgba(0, 0, 0, 0.35), inset 4px 4px 0 rgba(255, 255, 255, 0.25);
+  --theme-shadow: 0 8px 0 0 #000000; /* hard drop shadow under cards */
+  --theme-blur: none;
+  --theme-heading-shadow: 3px 3px 0 #7e2553;
+  --theme-scanlines: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, 0.13) 2px 3px);
+  --theme-grid: 24px;
+  --font-sans: 'Cascadia Mono', Consolas, 'Microsoft YaHei UI', monospace;
+  --font-display:
+    'Press Start 2P', 'Cascadia Mono', Consolas, 'Microsoft YaHei UI', monospace; /* headings only; Latin glyphs only, CJK and Cyrillic fall back */
+  --font-mono: 'Cascadia Mono', Consolas, monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme='arcade'] {
+    --theme-button-press: 0px;
+  }
+}
+
+/* ---- derived roles ----------------------------------------------------------------------------- */
+
+[data-theme='clean-light'],
+[data-theme='clean-dark'],
+[data-theme='midnight'],
+[data-theme='arcade'] {
+  --color-focus: var(--color-text);
+}
+
+/* Windows 11: Mica shows through Clean & Soft, like the frosted glass of the old app. */
+[data-backdrop='true'][data-theme='clean-light'],
+[data-backdrop='true'][data-theme='clean-dark'] {
+  --color-backdrop: transparent;
+}
+
+/* ---- power button and status headline (the old app's big round button) ------------------------- */
+
+[data-theme='clean-light'] {
+  --power-radius: 50%;
+  --power-off-bg: #e9e9ee;
+  --power-off-fg: #636366;
+  --power-on-bg: #1d7a34; /* old #34c759 with white: 2.2:1, too faint */
+  --power-on-fg: #ffffff;
+  --power-busy-bg: #a05a00; /* old #ff9500 */
+  --power-busy-fg: #ffffff;
+  --power-ring: 0 0 0 0 transparent;
+  --power-glow: 0 8px 24px rgba(52, 199, 89, 0.35);
+  --status-size: 24px;
+  --status-weight: 650;
+}
+
+[data-theme='clean-dark'] {
+  --power-radius: 50%;
+  --power-off-bg: #2c2c2e;
+  --power-off-fg: #98989f;
+  --power-on-bg: #30d158;
+  --power-on-fg: #000000;
+  --power-busy-bg: #ff9f0a;
+  --power-busy-fg: #000000;
+  --power-ring: 0 0 0 0 transparent;
+  --power-glow: 0 8px 24px rgba(48, 209, 88, 0.3);
+  --status-size: 24px;
+  --status-weight: 650;
+}
+
+[data-theme='midnight'] {
+  --power-radius: 50%;
+  --power-off-bg: transparent;
+  --power-off-fg: #8a8a8a; /* old #777 */
+  --power-on-bg: transparent;
+  --power-on-fg: #3ddc84;
+  --power-busy-bg: transparent;
+  --power-busy-fg: #c9a227;
+  --power-ring: inset 0 0 0 1.5px currentColor;
+  --power-glow: 0 0 28px rgba(61, 220, 132, 0.16);
+  --status-size: 15px;
+  --status-weight: 500;
+  --status-case: uppercase;
+  --status-tracking: 0.14em;
+}
+
+[data-theme='arcade'] {
+  --power-radius: 0;
+  --power-off-bg: #83769c;
+  --power-off-fg: #fff1e8;
+  --power-on-bg: #00e436;
+  --power-on-fg: #000000;
+  --power-busy-bg: #ffa300;
+  --power-busy-fg: #000000;
+  --power-ring:
+    inset -6px -6px 0 rgba(0, 0, 0, 0.35), inset 6px 6px 0 rgba(255, 255, 255, 0.25), 0 0 0 4px #000000;
+  --power-glow: 0 0 0 0 transparent;
+  --status-size: 16px;
+  --status-weight: 400;
+  --status-case: uppercase;
+  --status-font: 'Press Start 2P', 'Cascadia Mono', monospace;
+  --status-shadow: 3px 3px 0 #7e2553;
+  --theme-card-edge: #83769c;
+  --logo-radius: 0;
+}
+
+/* ---- Neon Tokyo (new in Phase 2d): a city at night, magenta and cyan neon on deep violet ------- */
+
+@font-face {
+  font-family: 'VT323';
+  src: url('../assets/fonts/VT323.woff2') format('woff2');
+  font-display: swap;
+}
+
+[data-theme='tokyo'] {
+  color-scheme: dark;
+  --color-window: #0b061f;
+  --color-surface: #140c2e;
+  --color-surface-raised: #1a1038;
+  --color-surface-sunken: #0a0518;
+  --color-surface-hover: #241650;
+  --color-surface-pressed: #2c1b5e;
+  --color-text: #fdf0ff;
+  --color-text-muted: #b9a8d9;
+  --color-text-disabled: #6f5f93;
+  --color-border: #3a2470;
+  --color-border-strong: #a77bff;
+  --color-success: #3dffb0;
+  --color-success-surface: #0b2a24;
+  --color-warning: #ffd23f;
+  --color-warning-surface: #2a220b;
+  --color-danger: #ff6f97;
+  --color-danger-surface: #2e0b1d;
+  --color-accent: #ff2bd6;
+  --color-accent-hover: #ff5ee0;
+  --color-accent-text: #ff7ae6;
+  --color-on-accent: #1a0018;
+  --color-chart-up: #29f0ff;
+}
+
+/* ---- Vigilante (new in Phase 2d): rooftops at night, signal yellow on near-black --------------- */
+
+[data-theme='vigilante'] {
+  color-scheme: dark;
+  --color-window: #07080a;
+  --color-surface: #0e1014;
+  --color-surface-raised: #13161b;
+  --color-surface-sunken: #050608;
+  --color-surface-hover: #1b1f26;
+  --color-surface-pressed: #232830;
+  --color-text: #e8edf0;
+  --color-text-muted: #9aa4ad;
+  --color-text-disabled: #555d66;
+  --color-border: #262b33;
+  --color-border-strong: #6b7681;
+  --color-success: #7ee081;
+  --color-success-surface: #0f2414;
+  --color-warning: #ff9f1c;
+  --color-warning-surface: #2a1a06;
+  --color-danger: #ff6a5f;
+  --color-danger-surface: #2a0d0b;
+  --color-accent: #ffc800;
+  --color-accent-hover: #ffd640;
+  --color-accent-text: #ffc800;
+  --color-on-accent: #0a0a0a;
+  --color-chart-up: #8fb3c9;
+}
+
+[data-theme='tokyo'],
+[data-theme='vigilante'] {
+  --shark-ink: #1d2b53;
+  --shark-body: #29adff;
+  --shark-light: #83d6ff;
+  --shark-belly: #fff1e8;
+  --shark-cheek: #ff004d;
+  --color-focus: var(--color-text);
+}
+
+[data-theme='tokyo'] {
+  --shark-backdrop: #2a0b4a;
+  --theme-border-width: 1px;
+  --theme-radius-card: 16px;
+  --theme-radius-control: 10px;
+  --theme-shadow:
+    0 0 0 1px rgba(255, 43, 214, 0.18), 0 0 24px rgba(255, 43, 214, 0.12), 0 12px 40px rgba(0, 0, 0, 0.5);
+  --theme-card-edge: #3a2470;
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Microsoft YaHei UI', sans-serif;
+  --font-display:
+    'Segoe UI Variable Display', 'Segoe UI', 'Yu Gothic UI', system-ui, 'Microsoft YaHei UI', sans-serif;
+  --power-radius: 50%;
+  --power-off-bg: #140c2e;
+  --power-off-fg: #b9a8d9;
+  --power-on-bg: #0b2a24;
+  --power-on-fg: #3dffb0;
+  --power-busy-bg: #2a0b2a;
+  --power-busy-fg: #ff7ae6;
+  --power-ring: inset 0 0 0 2px currentColor, 0 0 18px -2px currentColor;
+  --power-glow: 0 0 46px rgba(61, 255, 176, 0.45), inset 0 0 22px rgba(61, 255, 176, 0.25);
+  --status-size: 22px;
+  --status-weight: 700;
+  --status-case: uppercase;
+  --status-tracking: 0.22em;
+  --status-shadow: 0 0 8px currentColor, 0 0 22px currentColor;
+}
+
+[data-theme='vigilante'] {
+  --shark-backdrop: #14161a;
+  --theme-border-width: 1px;
+  --theme-radius-card: 4px;
+  --theme-radius-control: 3px;
+  --theme-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px rgba(0, 0, 0, 0.7);
+  --theme-card-edge: #262b33;
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Microsoft YaHei UI', sans-serif;
+  --font-display:
+    'Bahnschrift', 'Segoe UI Variable Display', 'Segoe UI', system-ui, 'Microsoft YaHei UI', sans-serif;
+  --power-radius: 50%;
+  --power-off-bg: #13161b;
+  --power-off-fg: #9aa4ad;
+  --power-on-bg: #ffc800;
+  --power-on-fg: #0a0a0a;
+  --power-busy-bg: #2a1a06;
+  --power-busy-fg: #ff9f1c;
+  --power-ring: inset 0 0 0 2px #262b33, 0 0 0 6px #0b0c0f, 0 0 0 7px #3a3f47;
+  --power-glow: 0 0 0 6px #0b0c0f, 0 0 0 7px #ffc800, 0 0 60px rgba(255, 200, 0, 0.35);
+  --status-size: 26px;
+  --status-weight: 700;
+  --status-case: uppercase;
+  --status-tracking: 0.18em;
+  --status-font: 'Bahnschrift', 'Segoe UI', sans-serif;
+}
+
+/* 8-bit Arcade body text goes back to the VT323 pixel font of 1.9.1 */
+[data-theme='arcade'] {
+  --font-sans: 'VT323', 'Cascadia Mono', Consolas, 'Microsoft YaHei UI', monospace;
+  --text-body: 20px;
+  --leading-body: 22px;
+  --text-caption: 17px;
+  --leading-caption: 18px;
+}
+
+/* ---- Washi (new): ink on handmade paper, a vermilion seal, indigo for the chart ---------------- */
+
+[data-theme='washi'] {
+  color-scheme: light;
+  --color-window: #f3eee3;
+  --color-surface: #fbf8f1;
+  --color-surface-raised: #fffdf8;
+  --color-surface-sunken: #ebe4d6;
+  --color-surface-hover: #f1ebdf;
+  --color-surface-pressed: #e6dece;
+  --color-text: #1f1a14;
+  --color-text-muted: #5b5244;
+  --color-text-disabled: #a69c8a;
+  --color-border: #ddd3c1;
+  --color-border-strong: #857a67;
+  --color-success: #2f6b3a;
+  --color-success-surface: #e5efe1;
+  --color-warning: #875200;
+  --color-warning-surface: #f7ead2;
+  --color-danger: #b0261c;
+  --color-danger-surface: #f9e3df;
+  --color-accent: #c0392b;
+  --color-accent-hover: #a83224;
+  --color-accent-text: #a8321f;
+  --color-on-accent: #ffffff;
+  --color-chart-up: #2b4c7e;
+}
+
+/* ---- Zen (new): a stone garden at dusk, sand-coloured text, moss green; nothing moves ------------ */
+
+[data-theme='zen'] {
+  color-scheme: dark;
+  --color-window: #161816;
+  --color-surface: #1d201d;
+  --color-surface-raised: #222622;
+  --color-surface-sunken: #121412;
+  --color-surface-hover: #2a2f2a;
+  --color-surface-pressed: #313731;
+  --color-text: #e8e4d8;
+  --color-text-muted: #aaa699;
+  --color-text-disabled: #5e5f57;
+  --color-border: #333832;
+  --color-border-strong: #7f8275;
+  --color-success: #a3d393;
+  --color-success-surface: #1b2a1a;
+  --color-warning: #e0b46a;
+  --color-warning-surface: #2c2414;
+  --color-danger: #f08f84;
+  --color-danger-surface: #301b18;
+  --color-accent: #a7c08f;
+  --color-accent-hover: #b8cfa2;
+  --color-accent-text: #b5cc9e;
+  --color-on-accent: #141814;
+  --color-chart-up: #cdbd92;
+}
+
+[data-theme='washi'],
+[data-theme='zen'] {
+  --shark-ink: #1d2b53;
+  --shark-body: #29adff;
+  --shark-light: #83d6ff;
+  --shark-belly: #fff1e8;
+  --shark-cheek: #ff004d;
+  --color-focus: var(--color-text);
+  --theme-border-width: 1px;
+  --theme-button-edge: 0px;
+  --theme-button-press: 0px;
+  --theme-blur: none;
+  --power-radius: 50%;
+  --status-size: 24px;
+  --status-weight: 600;
+}
+
+[data-theme='washi'] {
+  --shark-backdrop: #e9dcc4;
+  --theme-radius-card: 6px;
+  --theme-radius-control: 4px;
+  --theme-shadow: 0 1px 0 rgba(31, 26, 20, 0.05), 0 8px 24px rgba(92, 70, 40, 0.08);
+  --theme-card-edge: #ddd3c1;
+  --font-sans: 'Yu Gothic UI', 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Microsoft YaHei UI', sans-serif;
+  --font-display: 'Yu Mincho', 'SimSun', Georgia, 'Times New Roman', serif;
+  --power-off-bg: #ebe4d6;
+  --power-off-fg: #5b5244;
+  --power-on-bg: #c0392b;
+  --power-on-fg: #ffffff;
+  --power-busy-bg: #2b4c7e;
+  --power-busy-fg: #ffffff;
+  --power-ring: inset 0 0 0 1px rgba(31, 26, 20, 0.18);
+  --power-glow: 0 0 0 6px #fbf8f1, 0 0 0 7px #c0392b, 0 10px 28px rgba(192, 57, 43, 0.25);
+  --status-font: 'Yu Mincho', 'SimSun', Georgia, serif;
+  --status-tracking: 0.06em;
+}
+
+[data-theme='zen'] {
+  --shark-backdrop: #232723;
+  --theme-radius-card: 18px;
+  --theme-radius-control: 12px;
+  --theme-shadow: none;
+  --theme-card-edge: #333832;
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'Microsoft YaHei UI', sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, 'Microsoft YaHei UI', sans-serif;
+  --power-off-bg: #222622;
+  --power-off-fg: #aaa699;
+  --power-on-bg: #a7c08f;
+  --power-on-fg: #141814;
+  --power-busy-bg: #2c2414;
+  --power-busy-fg: #e0b46a;
+  --power-ring: inset 0 0 0 1px #3d433c;
+  --power-glow: 0 0 0 10px rgba(167, 192, 143, 0.08), 0 0 0 22px rgba(167, 192, 143, 0.04);
+  --status-weight: 400;
+  --status-tracking: 0.08em;
+}

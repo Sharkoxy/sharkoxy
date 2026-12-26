@@ -5,3 +5,7 @@ dist/
 sharkoxy
 sharkoxy-linux
 *.log
+
+.local/
+internal-notes/
+

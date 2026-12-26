@@ -1,0 +1,137 @@
+/* Global element styles. Colours come from tokens.css only. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+html {
+  background: var(--color-backdrop);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+body {
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+#app {
+  height: 100%;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.text-caption {
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+.text-subtitle {
+  font-family: var(--font-display);
+  font-size: var(--text-subtitle);
+  line-height: var(--leading-subtitle);
+  font-weight: var(--weight-semibold);
+}
+.text-title {
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  line-height: var(--leading-title);
+  font-weight: var(--weight-semibold);
+}
+.muted {
+  color: var(--color-text-muted);
+}
+::selection {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border: 4px solid transparent;
+  background-clip: content-box;
+  border-radius: var(--radius-pill);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Nobody can see the window (tray, minimised; awake.svelte.ts): every animation stops where it is. */
+:root[data-asleep] *,
+:root[data-asleep] *::before,
+:root[data-asleep] *::after {
+  animation-play-state: paused !important;
+}
+/* Open but nobody touched it for 30 s, or another program is in front: the endless loops for show wait.
+   One-off moves (a toast) and progress (the ring spinning while connecting) still play. */
+:root[data-rest] :is(.peek, .power.on, .on .ring, .pulse, .status, .wordmark, .lids, .thumb, .body, .flow),
+:root[data-rest] .hero::after,
+:root[data-rest] .soft i,
+:root[data-rest] .pin::before {
+  animation-play-state: paused !important;
+}
+/* The little shark scenes move only in short bursts (awake.svelte.ts, data-play); a toast plays through. */
+:root:not([data-play]) .scene:not(.toast .scene) *,
+:root:not([data-play]) .peek {
+  animation-play-state: paused !important;
+}
+
+/* Animations setting (Settings > Look, the header sparkle): Off stops every CSS animation and transition;
+   Reduced keeps state changes instant and lets an animation play once instead of looping. */
+:root[data-motion='off'],
+:root[data-motion='reduced'] {
+  --duration-fast: 0ms;
+  --duration-normal: 0ms;
+  --duration-slow: 0ms;
+}
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after {
+  animation-iteration-count: 1 !important;
+  transition: none !important;
+}

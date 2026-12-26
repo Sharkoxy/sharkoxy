@@ -71,12 +71,22 @@ func splitKey(s string) (key, val string, ok bool) {
 	return "", "", false
 }
 
+// A hostile subscription link can be up to 16 MB. Without a nesting cap, deeply nested maps/lists would
+// recurse until the Go stack overflows and the whole app dies (and the system proxy is removed with it).
+const maxYAMLDepth = 32
+
 type yparser struct {
 	lines []yline
 	pos   int
+	depth int
 }
 
 func (p *yparser) parseNode() (any, error) {
+	if p.depth >= maxYAMLDepth {
+		return nil, errors.New("yaml: nesting is too deep")
+	}
+	p.depth++
+	defer func() { p.depth-- }()
 	if p.pos >= len(p.lines) {
 		return "", nil
 	}
@@ -208,8 +218,9 @@ func parseInline(s string) (any, error) {
 }
 
 type fparser struct {
-	s string
-	i int
+	s     string
+	i     int
+	depth int
 }
 
 func (f *fparser) ws() {
@@ -249,6 +260,11 @@ func (f *fparser) quoted() (string, error) {
 }
 
 func (f *fparser) value() (any, error) {
+	if f.depth >= maxYAMLDepth {
+		return nil, errors.New("yaml: nesting is too deep")
+	}
+	f.depth++
+	defer func() { f.depth-- }()
 	f.ws()
 	if f.i >= len(f.s) {
 		return "", nil

@@ -10,16 +10,24 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
+	"syscall"
 	"time"
 )
 
 //go:embed ui/index.html
 var indexHTML string
 
-const (
-	uiPort  = 17800
-	version = "1.9.1"
-)
+// A var (not const) so a local pre-release build can be labelled with -ldflags "-X main.version=1.99.1".
+// Note: -X uses the LINKER symbol path (main.version) for `go build`. `go test` compiles this package
+// as a library instead, so a -X test needs "-X sharkoxy.version=1.99.1" (the go.mod module path).
+var version = "2.0.0"
+
+// classicUI falls back to the 1.x WebView2 window (-classic-ui or SHARKOXY_CLASSIC_UI=1).
+var classicUI bool
+
+// uiPort is the local API/UI port. SHARKOXY_UI_PORT moves it so a test copy can run next to the real app.
+var uiPort = 17800
 
 var dataDir string
 
@@ -33,6 +41,9 @@ func pingShow() bool {
 		return false
 	}
 	req.Header.Set("X-Sharkoxy", "1")
+	if tok := readControlToken(); tok != "" {
+		req.Header.Set("X-Token", tok)
+	}
 	resp, err := (&http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}).Do(req)
 	if err != nil {
 		return false
@@ -44,7 +55,13 @@ func pingShow() bool {
 func main() {
 	noBrowser := flag.Bool("nobrowser", false, "don't open the app window")
 	background := flag.Bool("background", false, "start without a window (used by launch-at-login)")
+	classicFlag := flag.Bool("classic-ui", false, "use the classic 1.x window instead of the new window")
 	flag.Parse()
+	classicUI = *classicFlag
+	if p, err := strconv.Atoi(os.Getenv("SHARKOXY_UI_PORT")); err == nil && p > 1023 && p < 65536 {
+		uiPort = p
+	}
+	initAndroid()
 
 	base, err := os.UserConfigDir()
 	if err != nil {
@@ -87,6 +104,7 @@ func main() {
 
 	cleanupStaleProxy()
 	app := newApp()
+	app.writeControlToken()
 	registerProtocols(app.set.LinkAll)
 	if l := firstDeepLink(flag.Args()); l != "" {
 		_ = app.queueImport(l)
@@ -95,10 +113,11 @@ func main() {
 	go func() { log.Println("server:", srv.Serve(ln)) }()
 
 	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, os.Interrupt)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; app.quit() }()
 
 	go app.healthLoop()
+	go app.wakeLoop()
 	go app.fastestLoop()
 	go app.autoUpdateLoop()
 	go app.updateLoop()
@@ -106,34 +125,16 @@ func main() {
 	auto := app.set.AutoConnect && len(app.nodes) > 0
 	app.mu.Unlock()
 	if auto && corePath() != "" {
-		go func() {
-			// right after login the network may not be up yet, so keep trying for a few minutes
-			var err error
-			for i := 0; i < 30; i++ { // up to ~5 minutes
-				if app.begin("connecting") != nil {
-					return
-				}
-				err = app.connect()
-				if err != nil {
-					app.disconnect()
-				}
-				app.end()
-				if err == nil {
-					return
-				}
-				time.Sleep(10 * time.Second)
-			}
-			app.setErr(err)
-		}()
+		go app.connectLoop(0, false) // right after login the network may not be up yet: it keeps trying
 	}
 
-	if !*noBrowser && runShell(uiURL, app, !*background) {
+	if !*noBrowser && runShell(app.openURL(), app, !*background) {
 		return // the native shell ran until the app quit
 	}
 	if !*noBrowser && !*background {
 		// window closed while disconnected -> nothing left to do, exit.
 		// While connected the proxy keeps running; start the exe again to reopen the window.
-		openWindow(uiURL, func() {
+		openWindow(app.openURL(), func() {
 			app.mu.Lock()
 			idle := !app.running && app.busy == ""
 			app.mu.Unlock()

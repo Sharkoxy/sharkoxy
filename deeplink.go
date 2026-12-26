@@ -39,10 +39,15 @@ func parseDeepLink(raw string) (subURL, name string, err error) {
 		name = u.Fragment // sing-box puts the name after the #
 	}
 	su, err := url.Parse(subURL)
-	if err != nil || (su.Scheme != "http" && su.Scheme != "https") || su.Host == "" || len(subURL) > 2048 {
+	if err != nil || (su.Scheme != "http" && su.Scheme != "https") || su.Host == "" || len(subURL) > 2048 || strings.ContainsAny(subURL, "\x00\r\n") {
 		return "", "", errors.New("the link does not contain a valid subscription address")
 	}
-	name = strings.TrimSpace(name)
+	name = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, strings.TrimSpace(name))
 	if len([]rune(name)) > 40 {
 		name = string([]rune(name)[:40])
 	}
@@ -78,6 +83,9 @@ func postImport(link string) bool {
 		return false
 	}
 	req.Header.Set("X-Sharkoxy", "1")
+	if tok := readControlToken(); tok != "" {
+		req.Header.Set("X-Token", tok)
+	}
 	resp, err := (&http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}).Do(req)
 	if err != nil {
 		return false
@@ -88,7 +96,7 @@ func postImport(link string) bool {
 
 // handleImportExt: another Sharkoxy process (started by clicking a link) passes it on.
 func (a *App) handleImportExt(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "POST" || !hostOK(r) || r.Header.Get("X-Sharkoxy") == "" {
+	if r.Method != http.MethodPost || !hostOK(r) || !originOK(r) || r.Header.Get("X-Sharkoxy") == "" || !a.controlTokenOK(r) {
 		http.NotFound(w, r)
 		return
 	}
@@ -111,7 +119,7 @@ func (a *App) handleImport(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Accept bool `json:"accept"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&req)
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req)
 	a.mu.Lock()
 	p := a.importReq
 	a.importReq = nil

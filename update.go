@@ -49,6 +49,9 @@ type updateState struct {
 
 func (a *App) updateDir() string { return filepath.Join(dataDir, "update") }
 
+// newerVersion is the single rule the updater uses to decide whether to offer a signed manifest.
+func newerVersion(candidate, current string) bool { return cmpVersion(candidate, current) > 0 }
+
 // cmpVersion compares dotted numeric versions: -1, 0, 1.
 func cmpVersion(x, y string) int {
 	px, py := strings.Split(strings.TrimPrefix(x, "v"), "."), strings.Split(strings.TrimPrefix(y, "v"), ".")
@@ -177,7 +180,7 @@ func (a *App) doCheckUpdate() error {
 	if err != nil {
 		return err
 	}
-	if cmpVersion(m.Version, version) <= 0 {
+	if !newerVersion(m.Version, version) {
 		return nil
 	}
 	a.mu.Lock()
@@ -186,6 +189,14 @@ func (a *App) doCheckUpdate() error {
 
 	dir := a.updateDir()
 	_ = os.MkdirAll(dir, 0o755)
+	// Keep the signed manifest next to the download. applyPendingUpdate re-checks it at startup:
+	// pending.json lives in a user-writable folder and must not be trusted on its own.
+	if err := writeFileAtomic(filepath.Join(dir, "update.json"), body); err != nil {
+		return err
+	}
+	if err := writeFileAtomic(filepath.Join(dir, "update.json.sig"), sig); err != nil {
+		return err
+	}
 	dst := filepath.Join(dir, "Sharkoxy-"+m.Version+".exe")
 	if fileHash(dst) == m.SHA256 {
 		a.markReady(dst, m)
@@ -202,7 +213,8 @@ func (a *App) doCheckUpdate() error {
 }
 
 func (a *App) markReady(path string, m manifest) {
-	_ = os.WriteFile(filepath.Join(a.updateDir(), "pending.json"), mustJSON(map[string]string{"path": path, "sha256": m.SHA256, "version": m.Version}), 0o644)
+	_ = writeFileAtomic(filepath.Join(a.updateDir(), "pending.json"),
+		mustJSON(map[string]string{"path": path, "sha256": m.SHA256, "version": m.Version}))
 	a.mu.Lock()
 	a.upd.Ready, a.upd.Available, a.upd.Notes = true, m.Version, m.Notes
 	a.mu.Unlock()
@@ -252,31 +264,56 @@ func downloadVerified(c *http.Client, m manifest, dst string) error {
 	return os.Rename(tmp, dst)
 }
 
+// verifiedPending re-checks the signed manifest before an update is applied. A local program can write
+// pending.json (and the control token) in the data folder, but it cannot forge the Ed25519 signature:
+// the manifest fixes the version, the hash and the exact file name we are allowed to swap in.
+func verifiedPending(dir string) (path, sum string, ok bool) {
+	b, err := os.ReadFile(filepath.Join(dir, "pending.json"))
+	if err != nil {
+		return "", "", false
+	}
+	var p struct{ Path, Sha256, Version string }
+	if json.Unmarshal(b, &p) != nil || p.Version == "" {
+		return "", "", false
+	}
+	body, err := os.ReadFile(filepath.Join(dir, "update.json"))
+	if err != nil {
+		return "", "", false
+	}
+	sig, err := os.ReadFile(filepath.Join(dir, "update.json.sig"))
+	if err != nil {
+		return "", "", false
+	}
+	m, err := verifyManifest(updatePubHex, body, sig)
+	if err != nil || p.Version != m.Version || p.Sha256 != m.SHA256 || !newerVersion(m.Version, version) {
+		return "", "", false
+	}
+	clean := filepath.Clean(dir)
+	if filepath.Base(filepath.Clean(p.Path)) != "Sharkoxy-"+m.Version+".exe" ||
+		filepath.Dir(filepath.Clean(p.Path)) != clean {
+		return "", "", false
+	}
+	return p.Path, p.Sha256, true
+}
+
 // applyPendingUpdate runs at startup: if a verified update is waiting, swap it in before anything else.
 // Returns true when the new version was started and this process should exit.
 func applyPendingUpdate(show bool) bool {
 	dir := filepath.Join(dataDir, "update")
-	b, err := os.ReadFile(filepath.Join(dir, "pending.json"))
-	if err != nil {
+	path, sum, ok := verifiedPending(dir)
+	if !ok {
 		return false
 	}
-	var p struct{ Path, Sha256, Version string }
-	var raw map[string]string
-	if json.Unmarshal(b, &raw) != nil {
-		return false
+	clean := func() {
+		for _, n := range []string{"pending.json", "update.json", "update.json.sig"} {
+			_ = os.Remove(filepath.Join(dir, n))
+		}
 	}
-	p.Path, p.Sha256, p.Version = raw["path"], raw["sha256"], raw["version"]
-	clean := func() { _ = os.Remove(filepath.Join(dir, "pending.json")) }
-	if cmpVersion(p.Version, version) <= 0 { // already running that (or newer): tidy up
-		clean()
-		_ = os.Remove(p.Path)
-		return false
-	}
-	if fileHash(p.Path) != p.Sha256 {
+	if fileHash(path) != sum {
 		clean()
 		return false
 	}
-	if err := swapExe(p.Path); err != nil {
+	if err := swapExe(path); err != nil {
 		log.Println("update: swap failed:", err)
 		return false
 	}
@@ -302,6 +339,9 @@ func (a *App) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) updateLoop() {
+	if isAndroid {
+		return // the APK is updated by installing a new one
+	}
 	time.Sleep(45 * time.Second)
 	for {
 		a.mu.Lock()

@@ -1,0 +1,783 @@
+/* What makes each theme feel like itself beyond colour: frames, type, map colours, the moves between
+   pages (View Transitions) and the theme switch. Under reduced motion every move here is off. */
+
+:root {
+  --map-ocean: #dde8f6;
+  --map-land: #a9c9a0;
+  --map-land2: #c3dcba;
+  --map-grat: rgba(60, 60, 67, 0.1);
+  --card-bg: var(--color-surface-raised);
+}
+[data-theme='clean-dark'] {
+  --map-ocean: #0c1a30;
+  --map-land: #2f5a43;
+  --map-land2: #3e7557;
+  --map-grat: rgba(235, 235, 245, 0.1);
+}
+[data-theme='midnight'] {
+  --map-ocean: #050505;
+  --map-land: #1f1f1f;
+  --map-land2: #2b2b2b;
+  --map-grat: rgba(255, 255, 255, 0.05);
+}
+[data-theme='arcade'] {
+  --map-ocean: #0a0f2e;
+  --map-land: #008751;
+  --map-land2: #00b85f;
+  --map-grat: rgba(131, 118, 156, 0.22);
+}
+[data-theme='tokyo'] {
+  --map-ocean: #0a0518;
+  --map-land: #3a1a6e;
+  --map-land2: #ff2bd6;
+  --map-grat: rgba(41, 240, 255, 0.12);
+  --card-bg: rgba(20, 12, 46, 0.86);
+}
+[data-theme='vigilante'] {
+  --map-ocean: #050608;
+  --map-land: #1d2229;
+  --map-land2: #3a4250;
+  --map-grat: rgba(255, 200, 0, 0.06);
+  --card-bg: rgba(14, 16, 20, 0.9);
+}
+[data-theme='contrast'] {
+  --map-ocean: #000000;
+  --map-land: #ffffff;
+  --map-land2: #ffffff;
+  --map-grat: transparent;
+}
+
+/* ---- window backgrounds -------------------------------------------------------------------- */
+
+[data-theme='arcade'] body {
+  background-image:
+    linear-gradient(rgba(131, 118, 156, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(131, 118, 156, 0.07) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+[data-theme='arcade'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background: var(--theme-scanlines);
+}
+[data-theme='arcade'] {
+  -webkit-font-smoothing: none;
+}
+[data-theme='midnight'] {
+  --font-sans: var(--font-mono);
+  --font-display: var(--font-mono);
+}
+
+/* ---- section captions (the old .cap) ------------------------------------------------------- */
+
+.cap {
+  font-family: var(--font-display);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+[data-theme='arcade'] .cap {
+  font:
+    10px/1.4 'Press Start 2P',
+    monospace;
+  color: #ffec27;
+  letter-spacing: 0.5px;
+}
+[data-theme='midnight'] .cap {
+  letter-spacing: 0.2em;
+  font-weight: 500;
+}
+[data-theme='midnight'] .cap::before {
+  content: '// ';
+  color: #555555;
+}
+[data-theme='tokyo'] .cap {
+  color: #29f0ff;
+  letter-spacing: 0.24em;
+  text-shadow: 0 0 6px rgba(41, 240, 255, 0.7);
+}
+[data-theme='vigilante'] .cap {
+  font-family: 'Bahnschrift', var(--font-display);
+  letter-spacing: 0.22em;
+  color: #ffc800;
+}
+
+/* ---- the old pixel panel frame for Arcade ---------------------------------------------------- */
+
+[data-theme='arcade'] .card {
+  border: 0 !important;
+  box-shadow:
+    0 -4px 0 0 #83769c,
+    0 4px 0 0 #83769c,
+    -4px 0 0 0 #83769c,
+    4px 0 0 0 #83769c,
+    0 8px 0 0 #000,
+    4px 8px 0 0 #000,
+    -4px 8px 0 0 #000 !important;
+}
+[data-theme='midnight'] .card {
+  background: transparent !important;
+  border-color: #232323 !important;
+  border-radius: 2px !important;
+}
+[data-theme='tokyo'] .card,
+[data-theme='vigilante'] .card {
+  background: var(--card-bg) !important;
+}
+[data-theme='tokyo'] .card::before {
+  /* a thin neon edge that runs round the card */
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(120deg, #ff2bd6, transparent 30%, transparent 70%, #29f0ff);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.7;
+}
+[data-theme='vigilante'] .card {
+  border-top: 2px solid #ffc800 !important;
+}
+
+/* ---- cards arrive one after another when a page opens ---------------------------------------- */
+
+.rise {
+  animation: sx-rise 480ms var(--ease-decelerate) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes sx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+[data-theme='arcade'] .rise {
+  animation: sx-rise-px 420ms steps(4, end) both;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+@keyframes sx-rise-px {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+[data-theme='tokyo'] .rise {
+  animation: sx-rise-neon 620ms var(--ease-decelerate) both;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+@keyframes sx-rise-neon {
+  0% {
+    opacity: 0;
+    filter: brightness(2.2) hue-rotate(60deg);
+    transform: translateY(10px) skewX(-6deg);
+  }
+  30% {
+    opacity: 0.6;
+  }
+  38% {
+    opacity: 0.15;
+  }
+  55% {
+    opacity: 1;
+    filter: brightness(1.4);
+  }
+}
+[data-theme='vigilante'] .rise {
+  animation: sx-rise-dark 560ms var(--ease-decelerate) both;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+@keyframes sx-rise-dark {
+  from {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+    transform: translateX(-12px);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+[data-theme='midnight'] .rise {
+  animation: sx-rise-term 300ms steps(3, end) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+@keyframes sx-rise-term {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- moving between pages -------------------------------------------------------------------- */
+
+.page-view {
+  view-transition-name: page;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(page),
+::view-transition-new(page) {
+  animation-duration: 340ms;
+  animation-timing-function: var(--ease-standard);
+  animation-fill-mode: both;
+}
+[data-vt='page-next']::view-transition-old(page) {
+  animation-name: sx-out-left;
+}
+[data-vt='page-next']::view-transition-new(page) {
+  animation-name: sx-in-right;
+}
+[data-vt='page-prev']::view-transition-old(page) {
+  animation-name: sx-out-right;
+}
+[data-vt='page-prev']::view-transition-new(page) {
+  animation-name: sx-in-left;
+}
+@keyframes sx-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
+}
+@keyframes sx-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+@keyframes sx-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+@keyframes sx-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
+}
+
+/* Arcade: a chunky pixel wipe, like a level change */
+[data-theme='arcade'][data-vt^='page']::view-transition-old(page) {
+  animation: sx-px-out 360ms steps(6, end) both;
+}
+[data-theme='arcade'][data-vt^='page']::view-transition-new(page) {
+  animation: sx-px-in 360ms steps(6, end) 120ms both;
+}
+@keyframes sx-px-out {
+  to {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+@keyframes sx-px-in {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+}
+
+/* Neon Tokyo: the old page glitches out, the new one flickers on like a sign */
+[data-theme='tokyo'][data-vt^='page']::view-transition-old(page) {
+  animation: sx-glitch-out 300ms linear both;
+}
+[data-theme='tokyo'][data-vt^='page']::view-transition-new(page) {
+  animation: sx-glitch-in 520ms linear both;
+}
+@keyframes sx-glitch-out {
+  0% {
+    transform: none;
+  }
+  20% {
+    transform: translateX(-6px) skewX(8deg);
+    filter: hue-rotate(90deg) saturate(3);
+    clip-path: inset(10% 0 40% 0);
+  }
+  40% {
+    transform: translateX(8px);
+    clip-path: inset(50% 0 10% 0);
+  }
+  70% {
+    opacity: 0.4;
+    clip-path: inset(30% 0 30% 0);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(0.02);
+  }
+}
+@keyframes sx-glitch-in {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.02);
+    filter: brightness(3);
+  }
+  25% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  35% {
+    opacity: 0.2;
+  }
+  45% {
+    opacity: 1;
+    filter: brightness(1.6) hue-rotate(-40deg);
+  }
+  55% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 1;
+    filter: none;
+  }
+}
+
+/* Vigilante: a dark shadow sweeps across and the new page is underneath */
+[data-theme='vigilante'][data-vt^='page']::view-transition-old(page) {
+  animation: sx-shade-out 420ms var(--ease-accelerate) both;
+}
+[data-theme='vigilante'][data-vt^='page']::view-transition-new(page) {
+  animation: sx-shade-in 520ms var(--ease-decelerate) both;
+}
+@keyframes sx-shade-out {
+  to {
+    clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%);
+    filter: brightness(0.3);
+  }
+}
+@keyframes sx-shade-in {
+  from {
+    clip-path: polygon(0 0, 0 0, -20% 100%, -20% 100%);
+    filter: brightness(0.3);
+  }
+  to {
+    clip-path: polygon(0 0, 120% 0, 100% 100%, -20% 100%);
+  }
+}
+
+/* Midnight: a quick terminal cut */
+[data-theme='midnight'][data-vt^='page']::view-transition-old(page) {
+  animation: sx-fade-out 140ms steps(2, end) both;
+}
+[data-theme='midnight'][data-vt^='page']::view-transition-new(page) {
+  animation: sx-fade-in 180ms steps(3, end) both;
+}
+@keyframes sx-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sx-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- switching themes: the new look grows as a circle from where you clicked ----------------- */
+
+[data-vt='theme']::view-transition-old(root),
+[data-vt='theme']::view-transition-old(page),
+[data-vt='theme']::view-transition-new(page) {
+  animation: none;
+}
+[data-vt='theme']::view-transition-new(root) {
+  animation: sx-reveal 760ms var(--ease-standard) both;
+}
+[data-vt='theme']::view-transition-group(page) {
+  animation: none;
+}
+@keyframes sx-reveal {
+  from {
+    clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+}
+[data-vt='theme'][data-theme='arcade']::view-transition-new(root) {
+  animation: sx-reveal 700ms steps(8, end) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  [data-theme] .rise {
+    animation: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ---- the 1.9.1 mascot scenes (class names come from the scene SVGs) -------------------------- */
+
+.scene svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.scene .shbob {
+  animation: sx-shbob 2s steps(2, end) infinite;
+}
+.scene .sword {
+  transform-origin: 24.5px 13px;
+  animation: sx-swing 1s steps(4, end) infinite;
+}
+.scene .flash {
+  opacity: 0;
+  animation: sx-flash 1s steps(1, end) infinite;
+}
+.scene .blink {
+  animation: sx-blink 1s steps(1, end) infinite;
+}
+.scene .hammer {
+  transform-origin: 24.5px 15px;
+  animation: sx-hammer 0.8s steps(3, end) infinite;
+}
+.scene .spk {
+  opacity: 0;
+  animation: sx-spk 0.8s steps(1, end) infinite;
+}
+.scene .s2 {
+  animation-delay: 0.2s;
+}
+.scene .s3 {
+  animation-delay: 0.5s;
+}
+.scene .parcel,
+.scene .scroll {
+  animation: sx-pbob 1.2s steps(2, end) infinite;
+}
+.scene .wave {
+  transform-origin: 24.5px 11px;
+  animation: sx-wave 0.8s steps(2, end) infinite;
+}
+.scene .glass {
+  transform-origin: 23px 13px;
+  animation: sx-glass 2.4s steps(4, end) infinite;
+}
+.scene .swim {
+  animation: sx-swim 4s steps(8, end) infinite alternate;
+}
+.scene .bub {
+  opacity: 0;
+  animation: sx-bub 2.4s steps(6, end) infinite;
+}
+.scene .b2 {
+  animation-delay: 0.8s;
+}
+.scene .b3 {
+  animation-delay: 1.6s;
+}
+.scene .swsh {
+  animation: sx-swdash 1.5s steps(14, end) 0.3s both;
+}
+.scene .rf1 {
+  animation: sx-rf 0.3s steps(1, end) infinite;
+}
+.scene .rf2 {
+  animation: sx-rf 0.3s steps(1, end) infinite reverse;
+}
+.scene .swl {
+  animation: sx-swfade 1.5s steps(3, end) 0.3s both;
+}
+.scene .swr {
+  animation: sx-swpulse 0.6s steps(1, end) 1.6s 4;
+}
+.scene .swb {
+  animation: sx-swbub 1.5s steps(5, end) 0.3s both;
+}
+.scene .st {
+  opacity: 0;
+  animation: sx-stm 2.4s steps(6, end) infinite;
+}
+.scene .st1 {
+  animation-delay: 0.8s;
+}
+.scene .st2 {
+  animation-delay: 1.6s;
+}
+.scene .ta {
+  animation: sx-fa 1.2s steps(1, end) infinite;
+}
+.scene .tb {
+  animation: sx-fb 1.2s steps(1, end) infinite;
+}
+.scene .bl {
+  opacity: 0;
+  animation: sx-bk 4s steps(1, end) infinite;
+}
+.scene .tw {
+  animation: sx-twk 1.6s steps(1, end) infinite;
+}
+.scene .t1 {
+  animation-delay: 0.5s;
+}
+.scene .t2 {
+  animation-delay: 1s;
+}
+@keyframes sx-shbob {
+  50% {
+    transform: translateY(0.8px);
+  }
+}
+@keyframes sx-swing {
+  0% {
+    transform: rotate(-30deg);
+  }
+  50% {
+    transform: rotate(28deg);
+  }
+  100% {
+    transform: rotate(-30deg);
+  }
+}
+@keyframes sx-flash {
+  0%,
+  45% {
+    opacity: 0;
+  }
+  50%,
+  60% {
+    opacity: 0.8;
+  }
+  65%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes sx-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes sx-hammer {
+  0% {
+    transform: rotate(-40deg);
+  }
+  50% {
+    transform: rotate(15deg);
+  }
+  100% {
+    transform: rotate(-40deg);
+  }
+}
+@keyframes sx-spk {
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes sx-pbob {
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+@keyframes sx-wave {
+  0% {
+    transform: rotate(-15deg);
+  }
+  50% {
+    transform: rotate(25deg);
+  }
+}
+@keyframes sx-glass {
+  0% {
+    transform: rotate(-12deg);
+  }
+  50% {
+    transform: rotate(12deg);
+  }
+  100% {
+    transform: rotate(-12deg);
+  }
+}
+@keyframes sx-swim {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(8px);
+  }
+}
+@keyframes sx-bub {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+@keyframes sx-swdash {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(38px);
+  }
+}
+@keyframes sx-rf {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes sx-swfade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
+@keyframes sx-swpulse {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1px);
+  }
+}
+@keyframes sx-swbub {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+@keyframes sx-stm {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes sx-fa {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes sx-fb {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes sx-bk {
+  0%,
+  92% {
+    opacity: 0;
+  }
+  94%,
+  98% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes sx-twk {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}
+[data-theme='midnight'] .scene {
+  filter: grayscale(1) brightness(1.15);
+}
+[data-theme='tokyo'] .scene {
+  filter: drop-shadow(0 0 4px rgba(41, 240, 255, 0.55));
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene * {
+    animation: none !important;
+  }
+  .scene .st {
+    opacity: 1;
+  }
+  .scene .tb {
+    opacity: 0;
+  }
+}
+
+/* ---- Washi and Zen (new) ---------------------------------------------------------------------- */
+
+[data-theme='washi'] {
+  --map-ocean: #e8e1d2;
+  --map-land: #c9bda6;
+  --map-land2: #b5a689;
+  --map-grat: rgba(43, 76, 126, 0.1);
+  --card-bg: rgba(255, 253, 248, 0.86); /* the koi show faintly through */
+}
+[data-theme='zen'] {
+  --map-ocean: #121412;
+  --map-land: #2c312b;
+  --map-land2: #3b4239;
+  --map-grat: rgba(232, 228, 216, 0.05);
+  --card-bg: rgba(29, 32, 29, 0.9);
+}
+[data-theme='washi'] .card,
+[data-theme='zen'] .card {
+  background: var(--card-bg) !important;
+}
+/* Washi: captions in the serif with a small vermilion seal in front */
+[data-theme='washi'] .cap {
+  font-family: var(--font-display);
+  letter-spacing: 0.14em;
+  color: var(--color-text);
+}
+[data-theme='washi'] .cap::before {
+  content: '';
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-inline-end: 0.55em;
+  border-radius: 2px;
+  background: #c0392b;
+  vertical-align: -0.02em;
+}
+/* Zen: quiet lowercase captions, nothing that moves for show */
+[data-theme='zen'] .cap {
+  text-transform: none;
+  letter-spacing: 0.08em;
+  font-weight: 400;
+}
+[data-theme='zen'] :is(.scene, .peek, .pulse, .status, .wordmark) *,
+[data-theme='zen'] :is(.peek, .pulse, .status, .wordmark) {
+  animation: none !important;
+}

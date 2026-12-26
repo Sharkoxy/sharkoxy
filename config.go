@@ -63,7 +63,15 @@ func versionAtLeast(v string, major, minor int) bool {
 	return ma > major || (ma == major && mi >= minor)
 }
 
-func buildConfig(nodes []Node, set Settings, mixed, api int, secret string, coreVer string) ([]byte, error) {
+// probe > 0 adds a local port routed through the "sharkoxy-probe" selector, used for speed tests (probe.go).
+// dashboardOrigins may call the Clash controller from a browser. A page from any other origin is refused by
+// CORS, and every request still needs the secret.
+var dashboardOrigins = []string{
+	"https://metacubex.github.io", "https://d.metacubex.one", "https://yacd.metacubex.one",
+	"https://yacd.haishan.me", "https://board.zash.run.place",
+}
+
+func buildConfig(nodes []Node, set Settings, mixed, api, probe int, secret string, coreVer string, tp torPorts) ([]byte, error) {
 	if len(nodes) == 0 {
 		return nil, errors.New("no nodes to configure")
 	}
@@ -90,8 +98,15 @@ func buildConfig(nodes []Node, set Settings, mixed, api int, secret string, core
 			"interrupt_exist_connections": false},
 		map[string]any{"type": "direct", "tag": "direct"},
 	)
+	if probe > 0 {
+		outs = append(outs, map[string]any{"type": "selector", "tag": probeSelector, "outbounds": ids, "default": ids[0],
+			"interrupt_exist_connections": true})
+	}
 
 	rules := []any{map[string]any{"ip_is_private": true, "outbound": "direct"}}
+	if probe > 0 {
+		rules = append([]any{map[string]any{"inbound": []string{"probe-in"}, "outbound": probeSelector}}, rules...)
+	}
 	if d := cleanDomains(set.ProxyList); len(d) > 0 {
 		rules = append(rules, map[string]any{"domain_suffix": d, "outbound": "proxy"})
 	}
@@ -101,7 +116,26 @@ func buildConfig(nodes []Node, set Settings, mixed, api int, secret string, core
 	if set.Bypass {
 		rules = append(rules, map[string]any{"domain_suffix": bypassSuffixes, "outbound": "direct"})
 	}
-	route := map[string]any{"rules": rules, "final": "proxy"}
+	if isAndroid && versionAtLeast(coreVer, 1, 11) {
+		// Browsers try QUIC (UDP 443) first. Through a proxy that is slow or blocked, so refuse it here
+		// and the browser switches to normal HTTPS at once. (Domestic sites are already sent direct above.)
+		rules = append(rules, map[string]any{"network": "udp", "port": 443, "action": "reject"})
+	}
+	// Tor mode (tor.go): what would go to a server goes to Tor; Tor's own connections (tor-up) go to the server.
+	// Tor carries no UDP, so UDP that is not sent direct above is refused (browsers then use TCP).
+	final := "proxy"
+	if tp.Socks > 0 {
+		final = "tor"
+		for _, r := range rules {
+			if m, ok := r.(map[string]any); ok && m["outbound"] == "proxy" {
+				m["outbound"] = "tor"
+			}
+		}
+		rules = append([]any{map[string]any{"inbound": []string{"tor-up"}, "outbound": "proxy"}}, rules...)
+		rules = append(rules, map[string]any{"network": "udp", "action": "reject"})
+		outs = append(outs, map[string]any{"type": "socks", "tag": "tor", "server": "127.0.0.1", "server_port": tp.Socks, "version": "5"})
+	}
+	route := map[string]any{"rules": rules, "final": final}
 
 	listen := "127.0.0.1"
 	if set.LAN {
@@ -111,23 +145,33 @@ func buildConfig(nodes []Node, set Settings, mixed, api int, secret string, core
 		"external_controller": fmt.Sprintf("127.0.0.1:%d", api),
 		"secret":              secret,
 	}
-	if set.ClashAPI { // let browser-based Clash dashboards (yacd, MetaCubeXD...) connect
-		clash["access_control_allow_origin"] = []string{"*"}
+	if set.ClashAPI { // let the well-known hosted Clash dashboards connect (not any web page: no "*")
+		clash["access_control_allow_origin"] = dashboardOrigins
 		clash["access_control_allow_private_network"] = true
 	}
+	inbounds := []any{map[string]any{"type": "mixed", "tag": "mixed-in", "listen": listen, "listen_port": mixed}}
+	if probe > 0 {
+		inbounds = append(inbounds, map[string]any{"type": "mixed", "tag": "probe-in", "listen": "127.0.0.1", "listen_port": probe})
+	}
+	if tp.Up > 0 {
+		inbounds = append(inbounds, map[string]any{"type": "socks", "tag": "tor-up", "listen": "127.0.0.1", "listen_port": tp.Up})
+	}
 	cfg := map[string]any{
-		"log": map[string]any{"level": "warn", "timestamp": true},
-		"inbounds": []any{map[string]any{
-			"type": "mixed", "tag": "mixed-in", "listen": listen, "listen_port": mixed,
-		}},
+		"log":          map[string]any{"level": "warn", "timestamp": true},
+		"inbounds":     inbounds,
 		"outbounds":    outs,
 		"route":        route,
 		"experimental": map[string]any{"clash_api": clash},
 	}
 	// sing-box 1.12+ wants an explicit resolver for server domain names.
 	if versionAtLeast(coreVer, 1, 12) {
+		server := map[string]any{"type": "local", "tag": "local-dns"}
+		if isAndroid {
+			// The engine cannot find Android's own DNS settings, so ask a public resolver directly.
+			server = map[string]any{"type": "udp", "tag": "local-dns", "server": androidDNS()}
+		}
 		cfg["dns"] = map[string]any{
-			"servers": []any{map[string]any{"type": "local", "tag": "local-dns"}},
+			"servers": []any{server},
 			"final":   "local-dns",
 		}
 		route["default_domain_resolver"] = "local-dns"

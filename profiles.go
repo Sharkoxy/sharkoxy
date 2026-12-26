@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -39,6 +40,9 @@ func migrateProfiles(s *Settings) {
 		s.Profiles = []Profile{{ID: "p" + randHex(3), Name: profileName(s.SubInput), Input: s.SubInput, Links: s.Links, Updated: s.Updated}}
 	}
 	s.Links, s.SubInput, s.Updated = nil, "", ""
+	// Test builds of 2.0 had a "public servers" profile (strangers' free servers, only used when nothing else
+	// was on). The feature is gone, and without it these servers would count as the user's own: drop them.
+	s.Profiles = slices.DeleteFunc(s.Profiles, func(p Profile) bool { return p.Input == "public:" })
 }
 
 // nodesFromProfiles merges every active profile, dropping duplicate servers.
@@ -78,7 +82,7 @@ func activeLinks(ps []Profile) []string {
 func (a *App) applyProfiles(before []string) error {
 	a.mu.Lock()
 	a.nodes = nodesFromProfiles(a.set.Profiles)
-	changed := !sameLinks(before, activeLinks(a.set.Profiles))
+	changed := !sameServers(before, activeLinks(a.set.Profiles)) // only names changed: keep every connection
 	if changed {
 		a.delays = map[string]int{}
 		a.inCfg = map[string]bool{}
@@ -89,7 +93,7 @@ func (a *App) applyProfiles(before []string) error {
 		return nil
 	}
 	go a.resolveGeo()
-	return a.reconnect()
+	return a.reconnectOrRecover()
 }
 
 func (a *App) findProfile(id string) int {
@@ -103,8 +107,8 @@ func (a *App) findProfile(id string) int {
 
 // addOrRefreshProfile adds a subscription, or refreshes it when the same source is already there.
 func (a *App) addOrRefreshProfile(input, name string) error {
-	input = strings.TrimSpace(input)
-	nodes, err := loadSubscription(input)
+	input = cleanInput(input)
+	nodes, err := a.loadSubscription(input)
 	if err != nil {
 		return err
 	}
@@ -149,7 +153,7 @@ func (a *App) refreshProfile(id string) error {
 	if !isURLInput(input) {
 		return errors.New("pasted links can't be refreshed: add the link again to change them")
 	}
-	nodes, err := loadSubscription(input)
+	nodes, err := a.loadSubscription(input)
 	if err != nil {
 		return err
 	}
@@ -217,7 +221,7 @@ func (a *App) handleProfile(w http.ResponseWriter, r *http.Request) {
 		Input  string `json:"input"`
 		Name   string `json:"name"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&req)
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20)).Decode(&req)
 	if err := a.begin("updating"); err != nil {
 		fail(w, err)
 		return

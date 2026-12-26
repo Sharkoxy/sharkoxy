@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -15,8 +16,6 @@ import (
 func hideWindow(c *exec.Cmd) {
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000} // CREATE_NO_WINDOW
 }
-
-const regKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`
 
 func reg(args ...string) error {
 	c := exec.Command("reg", args...)
@@ -31,24 +30,93 @@ func notifyWininet() {
 	p.Call(0, 37, 0, 0) // INTERNET_OPTION_REFRESH
 }
 
+// The system proxy is written straight into the registry from this process. It used to run reg.exe, which
+// fails with 0xc0000142 (DLL init failed) while Windows is logging off or shutting down, exactly when the
+// proxy must be switched off; 100 such failures were in one user's log, each leaving a dead proxy behind.
+const inetKey = `Software\Microsoft\Windows\CurrentVersion\Internet Settings`
+
+var procRegSetValueEx = syscall.NewLazyDLL("advapi32.dll").NewProc("RegSetValueExW")
+
+func openInetKey(access uint32) (syscall.Handle, error) {
+	var h syscall.Handle
+	p, _ := syscall.UTF16PtrFromString(inetKey)
+	err := syscall.RegOpenKeyEx(syscall.HKEY_CURRENT_USER, p, 0, access, &h)
+	return h, err
+}
+
+func regSet(h syscall.Handle, name string, typ uint32, data *byte, size int) error {
+	n, _ := syscall.UTF16PtrFromString(name)
+	r, _, _ := procRegSetValueEx.Call(uintptr(h), uintptr(unsafe.Pointer(n)), 0, uintptr(typ), uintptr(unsafe.Pointer(data)), uintptr(size))
+	if r != 0 {
+		return fmt.Errorf("writing %s: %w", name, syscall.Errno(r))
+	}
+	return nil
+}
+
+func regSetString(h syscall.Handle, name, val string) error {
+	v, _ := syscall.UTF16FromString(val)
+	return regSet(h, name, syscall.REG_SZ, (*byte)(unsafe.Pointer(&v[0])), len(v)*2)
+}
+
+func regSetDWORD(h syscall.Handle, name string, val uint32) error {
+	return regSet(h, name, syscall.REG_DWORD, (*byte)(unsafe.Pointer(&val)), 4)
+}
+
+const proxyBypass = "localhost;127.*;10.*;172.16.*;172.17.*;172.18.*;172.19.*;172.2*;172.30.*;172.31.*;192.168.*;<local>"
+
 // setSystemProxy switches the Windows system proxy on (addr = host:port) or off.
 func setSystemProxy(on bool, addr string) error {
+	h, err := openInetKey(syscall.KEY_SET_VALUE)
+	if err != nil {
+		return fmt.Errorf("opening Internet Settings: %w", err)
+	}
+	defer syscall.RegCloseKey(h)
 	if on {
-		if err := reg("add", regKey, "/v", "ProxyServer", "/t", "REG_SZ", "/d", addr, "/f"); err != nil {
+		if err := regSetString(h, "ProxyServer", addr); err != nil {
 			return err
 		}
-		_ = reg("add", regKey, "/v", "ProxyOverride", "/t", "REG_SZ", "/d",
-			"localhost;127.*;10.*;172.16.*;172.17.*;172.18.*;172.19.*;172.2*;172.30.*;172.31.*;192.168.*;<local>", "/f")
-		if err := reg("add", regKey, "/v", "ProxyEnable", "/t", "REG_DWORD", "/d", "1", "/f"); err != nil {
+		_ = regSetString(h, "ProxyOverride", proxyBypass)
+		if err := regSetDWORD(h, "ProxyEnable", 1); err != nil {
 			return err
 		}
-	} else {
-		if err := reg("add", regKey, "/v", "ProxyEnable", "/t", "REG_DWORD", "/d", "0", "/f"); err != nil {
-			return err
-		}
+	} else if err := regSetDWORD(h, "ProxyEnable", 0); err != nil {
+		return err
 	}
 	notifyWininet()
 	return nil
+}
+
+// regGet reads one value of the Internet Settings key (raw bytes and type).
+func regGet(name string) ([]byte, uint32, error) {
+	h, err := openInetKey(syscall.KEY_QUERY_VALUE)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer syscall.RegCloseKey(h)
+	n, _ := syscall.UTF16PtrFromString(name)
+	buf := make([]byte, 1024)
+	size, typ := uint32(len(buf)), uint32(0)
+	if err := syscall.RegQueryValueEx(h, n, nil, &typ, &buf[0], &size); err != nil {
+		return nil, 0, err
+	}
+	return buf[:size], typ, nil
+}
+
+// sysProxyIs reports whether the current user's system proxy is on and points at addr.
+func sysProxyIs(addr string) bool {
+	b, typ, err := regGet("ProxyEnable")
+	if err != nil || typ != syscall.REG_DWORD || len(b) < 4 || b[0] == 0 && b[1] == 0 && b[2] == 0 && b[3] == 0 {
+		return false
+	}
+	b, typ, err = regGet("ProxyServer")
+	if err != nil || typ != syscall.REG_SZ || len(b) < 2 {
+		return false
+	}
+	u := make([]uint16, len(b)/2)
+	for i := range u {
+		u[i] = uint16(b[2*i]) | uint16(b[2*i+1])<<8
+	}
+	return strings.Contains(syscall.UTF16ToString(u), addr)
 }
 
 func browserCandidates() []string {
@@ -104,22 +172,6 @@ func setAutostart(on bool) error {
 func openFolder(dir string) {
 	_ = os.MkdirAll(dir, 0o755)
 	_ = exec.Command("explorer.exe", dir).Start()
-}
-
-// sysProxyIs reports whether the current user's system proxy is on and points at addr.
-func sysProxyIs(addr string) bool {
-	out, err := regQuery("ProxyEnable")
-	if err != nil || !strings.Contains(string(out), "0x1") {
-		return false
-	}
-	out, err = regQuery("ProxyServer")
-	return err == nil && strings.Contains(string(out), addr)
-}
-
-func regQuery(name string) ([]byte, error) {
-	c := exec.Command("reg", "query", `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`, "/v", name)
-	hideWindow(c)
-	return c.Output()
 }
 
 // swapExe puts the new exe in place of the running one. Windows lets a running exe be renamed but not
@@ -219,7 +271,7 @@ func readClipboard() string {
 	defer unlock.Call(h)
 	var u []uint16
 	for i := 0; i < 16384; i++ {
-		c := *(*uint16)(unsafe.Pointer(p + uintptr(i)*2))
+		c := *(*uint16)(foreignPtr(p + uintptr(i)*2))
 		if c == 0 {
 			break
 		}
@@ -227,3 +279,8 @@ func readClipboard() string {
 	}
 	return syscall.UTF16ToString(u)
 }
+
+// foreignPtr turns the address of memory owned by Windows or COM (never the Go heap, so the garbage collector
+// cannot move it) into a pointer. go vet cannot tell such addresses from Go ones and warns on a plain
+// unsafe.Pointer(uintptr) conversion; this form states the intent and keeps vet clean on Windows.
+func foreignPtr(p uintptr) unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&p)) }

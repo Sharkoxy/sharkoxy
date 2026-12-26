@@ -11,3 +11,31 @@ Third-party material included in this repository:
 - VT323 (c) The VT323 Project Authors (Peter Hull), SIL Open Font License 1.1
 - World map shape: Natural Earth (public domain), via the world-atlas package, reduced to a 1.5 degree pixel mask.
 - Inspired by Karing (https://github.com/KaringX/karing); no Karing code is used.
+
+Included in the default Windows build (ui/app + Wails v2 host):
+- Wails v2 (github.com/wailsapp/wails/v2) and go-webview2, (c) Lea Anthony and contributors, MIT.
+  Direct/indirect Go modules in go.mod:
+  - MIT: git.sr.ht/~jackmordaunt/go-toast/v2, github.com/bep/debounce, github.com/gabriel-vasile/mimetype,
+    github.com/go-ole/go-ole, github.com/labstack/echo/v4, github.com/labstack/gommon,
+    github.com/leaanthony/go-ansi-parser, github.com/leaanthony/gosod, github.com/leaanthony/slicer,
+    github.com/leaanthony/u, github.com/mattn/go-colorable, github.com/mattn/go-isatty,
+    github.com/rivo/uniseg, github.com/samber/lo, github.com/valyala/bytebufferpool,
+    github.com/valyala/fasttemplate.
+  - BSD-2-Clause: github.com/godbus/dbus/v5, github.com/gorilla/websocket, github.com/pkg/browser,
+    github.com/pkg/errors.
+  - BSD-3-Clause: github.com/google/uuid, golang.org/x/crypto, golang.org/x/net, golang.org/x/sys,
+    golang.org/x/text.
+  - ISC: github.com/jchv/go-winloader.
+  - Apache-2.0: github.com/tkrajina/go-reflector.
+- Svelte 5 (compiled into the page), (c) Svelte contributors, MIT.
+- Build tools only, not shipped: Vite (MIT), @sveltejs/vite-plugin-svelte (MIT), TypeScript (Apache-2.0),
+  svelte-check (MIT), Prettier and prettier-plugin-svelte (MIT), Node.js (MIT).
+- Icons and the Neon Tokyo / Vigilante / Washi / Zen backgrounds in ui/app are drawn for Sharkoxy
+  (no icon set or art pack is bundled).
+  Fonts: Press Start 2P and VT323 (listed above, SIL OFL 1.1) are bundled for 8-bit Arcade; Segoe UI and
+  Bahnschrift come from Windows (not bundled).
+
+Downloaded on first use of Tor mode (not bundled; fetched from dist.torproject.org and checked against a pinned SHA-256):
+- Tor (Tor Expert Bundle 16.0.4: tor.exe, geoip files), (c) The Tor Project, Inc., BSD-3-Clause; its bundled
+  libraries (OpenSSL Apache-2.0, libevent BSD-3-Clause, zlib) keep their own licences, listed in the bundle's docs.
+- lyrebird (pluggable transports), (c) The Tor Project and Yawning Angel, BSD-2-Clause / BSD-3-Clause.

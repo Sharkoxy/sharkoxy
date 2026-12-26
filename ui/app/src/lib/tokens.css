@@ -1,0 +1,225 @@
+/* Sharkoxy design tokens. Components use only these variables: no raw colours anywhere else.
+   Colour blocks are read by scripts/contrast.mjs (keep one `--name: #hex;` per line in them). */
+
+:root {
+  /* spacing (4 px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* radius */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-pill: 999px;
+
+  /* typography: Segoe UI Variable from Windows; nothing is bundled */
+  --font-sans:
+    'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, 'Microsoft YaHei UI', sans-serif;
+  --font-display:
+    'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, 'Microsoft YaHei UI', sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, monospace;
+  --text-caption: 12px;
+  --text-body: 14px;
+  --text-body-strong: 14px;
+  --text-subtitle: 20px;
+  --text-title: 28px;
+  --text-display: 40px;
+  --leading-caption: 16px;
+  --leading-body: 20px;
+  --leading-subtitle: 28px;
+  --leading-title: 36px;
+  --leading-display: 52px;
+  --weight-regular: 400;
+  --weight-semibold: 600;
+
+  /* motion: 150-250 ms, switched off by prefers-reduced-motion below */
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --duration-slow: 250ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decelerate: cubic-bezier(0, 0, 0, 1);
+  --ease-accelerate: cubic-bezier(0.7, 0, 1, 0.5);
+
+  /* layout */
+  --sidebar-width: 240px;
+  --sidebar-width-compact: 64px;
+  --statusbar-height: 32px;
+  --control-height: 32px;
+  --control-height-lg: 40px;
+  --focus-width: 2px;
+}
+
+/* ---- colour themes ------------------------------------------------------------------------ */
+
+[data-theme='light'] {
+  color-scheme: light;
+  --color-window: #f3f3f3;
+  --color-surface: #f9f9f9;
+  --color-surface-raised: #ffffff;
+  --color-surface-sunken: #ebebeb;
+  --color-surface-hover: #ececec;
+  --color-surface-pressed: #e3e3e3;
+  --color-text: #1a1a1a;
+  --color-text-muted: #5c5c5c;
+  --color-text-disabled: #8a8a8a;
+  --color-border: #e0e0e0;
+  --color-border-strong: #8a8a8a;
+  --color-success: #0f7b0f;
+  --color-success-surface: #dff6dd;
+  --color-warning: #8a5300;
+  --color-warning-surface: #fff4ce;
+  --color-danger: #c42b1c;
+  --color-danger-surface: #fde7e9;
+  --color-on-accent: #ffffff;
+  --color-chart-up: #8a5300;
+  --shadow-color: rgb(0 0 0 / 0.14);
+  --elevation-1: 0 1px 2px var(--shadow-color);
+  --elevation-2: 0 2px 6px var(--shadow-color);
+  --elevation-3: 0 8px 24px var(--shadow-color);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-window: #202020;
+  --color-surface: #272727;
+  --color-surface-raised: #2d2d2d;
+  --color-surface-sunken: #1c1c1c;
+  --color-surface-hover: #343434;
+  --color-surface-pressed: #2a2a2a;
+  --color-text: #ffffff;
+  --color-text-muted: #c5c5c5;
+  --color-text-disabled: #787878;
+  --color-border: #3a3a3a;
+  --color-border-strong: #9a9a9a;
+  --color-success: #6ccb5f;
+  --color-success-surface: #393d1b;
+  --color-warning: #fce100;
+  --color-warning-surface: #433519;
+  --color-danger: #ff99a4;
+  --color-danger-surface: #442726;
+  --color-on-accent: #000000;
+  --color-chart-up: #fce100;
+  --shadow-color: rgb(0 0 0 / 0.4);
+  --elevation-1: 0 1px 2px var(--shadow-color);
+  --elevation-2: 0 2px 6px var(--shadow-color);
+  --elevation-3: 0 8px 24px var(--shadow-color);
+}
+
+[data-theme='contrast'] {
+  color-scheme: dark;
+  --color-window: #000000;
+  --color-surface: #000000;
+  --color-surface-raised: #000000;
+  --color-surface-sunken: #000000;
+  --color-surface-hover: #1a1a1a;
+  --color-surface-pressed: #262626;
+  --color-text: #ffffff;
+  --color-text-muted: #ffffff;
+  --color-text-disabled: #a6a6a6;
+  --color-border: #ffffff;
+  --color-border-strong: #ffffff;
+  --color-success: #3ff23f;
+  --color-success-surface: #000000;
+  --color-warning: #ffff00;
+  --color-warning-surface: #000000;
+  --color-danger: #ff6b6b;
+  --color-danger-surface: #000000;
+  --color-on-accent: #000000;
+  --color-accent: #ffff00;
+  --color-accent-hover: #ffff80;
+  --color-accent-text: #ffff00;
+  --color-focus: #ffffff;
+  --color-chart-up: #3ff23f;
+  --shadow-color: transparent;
+  --elevation-1: none;
+  --elevation-2: none;
+  --elevation-3: none;
+}
+
+/* ---- accents (light / dark pairs; high contrast keeps its own) ----------------------------- */
+
+[data-theme='light'][data-accent='blue'] {
+  --color-accent: #005fb8;
+  --color-accent-hover: #1a6fc2;
+  --color-accent-text: #005fb8;
+}
+[data-theme='dark'][data-accent='blue'] {
+  --color-accent: #60cdff;
+  --color-accent-hover: #7dd6ff;
+  --color-accent-text: #60cdff;
+}
+[data-theme='light'][data-accent='teal'] {
+  --color-accent: #006b70;
+  --color-accent-hover: #0a7b80;
+  --color-accent-text: #006b70;
+}
+[data-theme='dark'][data-accent='teal'] {
+  --color-accent: #4cd5d8;
+  --color-accent-hover: #6fdee0;
+  --color-accent-text: #4cd5d8;
+}
+[data-theme='light'][data-accent='violet'] {
+  --color-accent: #6941c6;
+  --color-accent-hover: #7752cf;
+  --color-accent-text: #6941c6;
+}
+[data-theme='dark'][data-accent='violet'] {
+  --color-accent: #c3a6ff;
+  --color-accent-hover: #d0b8ff;
+  --color-accent-text: #c3a6ff;
+}
+[data-theme='light'][data-accent='orange'] {
+  --color-accent: #a33f00;
+  --color-accent-hover: #b34a08;
+  --color-accent-text: #a33f00;
+}
+[data-theme='dark'][data-accent='orange'] {
+  --color-accent: #ffb27a;
+  --color-accent-hover: #ffc196;
+  --color-accent-text: #ffb27a;
+}
+
+/* derived roles (same rule in every theme) */
+[data-theme='light'],
+[data-theme='dark'] {
+  --color-focus: var(--color-text);
+}
+:root {
+  --color-chart-down: var(--color-accent);
+  --color-backdrop: var(--color-window);
+  --color-scrim: rgb(0 0 0 / 0.4);
+}
+
+/* Windows 11: Mica shows through the window background; panels stay solid enough to read. */
+[data-backdrop='true'][data-theme='light'] {
+  --color-backdrop: transparent;
+}
+[data-backdrop='true'][data-theme='dark'] {
+  --color-backdrop: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+    --duration-slow: 0ms;
+  }
+}
+
+/* Windows "Contrast themes": let the system colours win. */
+@media (forced-colors: active) {
+  :root {
+    --color-accent: Highlight;
+    --color-on-accent: HighlightText;
+    --color-focus: Highlight;
+    --color-border: CanvasText;
+    --color-backdrop: Canvas;
+  }
+}

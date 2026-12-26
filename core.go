@@ -4,8 +4,8 @@ import (
 	"archive/zip"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -88,80 +87,33 @@ func freePortPrefer(want int) (int, error) {
 	return freePort()
 }
 
-// probeAlive TCP-dials every TCP-based node in parallel and keeps the ones that answer.
-// QUIC based nodes can't be probed this way and are always kept. If nothing answers
-// (e.g. the probe itself is being blocked) every node is kept.
-func probeAlive(nodes []Node) []Node {
-	alive := make([]bool, len(nodes))
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, 64)
-	for i, n := range nodes {
-		if n.UDP {
-			alive[i] = true
-			continue
-		}
-		wg.Add(1)
-		go func(i int, n Node) {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			c, err := net.DialTimeout("tcp", net.JoinHostPort(n.Server, fmt.Sprint(n.Port)), 2500*time.Millisecond)
-			if err == nil {
-				c.Close()
-				alive[i] = true
-			}
-		}(i, n)
-	}
-	wg.Wait()
-	var out []Node
-	for i, n := range nodes {
-		if alive[i] {
-			out = append(out, n)
-		}
-	}
-	if len(out) == 0 {
-		return nodes
-	}
-	return out
-}
-
 // ---- core download -------------------------------------------------------
 
-const fallbackTag = "v1.12.0"
+// The engine version is pinned and every download is checked against a known SHA-256 before it is unpacked,
+// so a hostile mirror or a changed upstream file cannot run code on the PC, and a new upstream release with
+// config changes cannot break new installs. Bump coreTag, coreSHA256 and SINGBOX_VERSION/SINGBOX_SHA256 in
+// .github/workflows/build.yml together.
+const coreTag = "v1.14.4"
 
-func latestTag(mirror string) string {
-	c := &http.Client{
-		Timeout:       15 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+var coreSHA256 = map[string]string{
+	// amd64: the sing-box.exe inside matches the copy shipped by the 1.9.1 installer (8f30682e...), checked 2026-12-17.
+	"amd64": "99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df",
+	// arm64: recorded from the official GitHub release on 2026-12-17 (no second source to compare with).
+	"arm64": "8cd0a4d0cd8cd480be5731ac31f17038969a42d12add9feb6e031fd43d85bbae",
+}
+
+// fileSHA256 returns the hex SHA-256 of a file.
+func fileSHA256(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
 	}
-	base := "https://github.com/SagerNet/sing-box/releases/latest"
-	urls := []string{base}
-	if mirror != "" {
-		urls = append(urls, strings.TrimRight(mirror, "/")+"/"+base)
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
 	}
-	for _, u := range urls {
-		resp, err := c.Get(u)
-		if err != nil {
-			continue
-		}
-		resp.Body.Close()
-		loc := resp.Header.Get("Location")
-		if i := strings.Index(loc, "/tag/"); i >= 0 {
-			return loc[i+5:]
-		}
-	}
-	// second route: the API
-	c2 := &http.Client{Timeout: 15 * time.Second}
-	if resp, err := c2.Get("https://api.github.com/repos/SagerNet/sing-box/releases/latest"); err == nil {
-		defer resp.Body.Close()
-		var r struct {
-			Tag string `json:"tag_name"`
-		}
-		if json.NewDecoder(resp.Body).Decode(&r) == nil && r.Tag != "" {
-			return r.Tag
-		}
-	}
-	return fallbackTag
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 type progressWriter struct {
@@ -240,7 +192,7 @@ func installCore(mirror string, fn func(done, total int64)) error {
 	if arch != "amd64" && arch != "arm64" {
 		return fmt.Errorf("no sing-box build for %s", arch)
 	}
-	tag := latestTag(mirror)
+	tag := coreTag
 	ver := strings.TrimPrefix(tag, "v")
 	asset := fmt.Sprintf("sing-box-%s-windows-%s.zip", ver, arch)
 	base := "https://github.com/SagerNet/sing-box/releases/download/" + tag + "/" + asset
@@ -262,6 +214,10 @@ func installCore(mirror string, fn func(done, total int64)) error {
 	}
 	if lastErr != nil {
 		return fmt.Errorf("download failed (%v). Set a GitHub mirror prefix in Settings, or put sing-box.exe next to Sharkoxy.exe", lastErr)
+	}
+	if sum, err := fileSHA256(tmp); err != nil || sum != coreSHA256[arch] {
+		return errors.New("the downloaded engine did not match the expected checksum, so it was not installed. " +
+			"If you set a mirror in Settings, try without it, or put sing-box.exe next to Sharkoxy.exe")
 	}
 	ok, err := unzipFlat(tmp, dir)
 	if err != nil {

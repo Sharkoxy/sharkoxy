@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -48,17 +50,20 @@ type Settings struct {
 	Terms       string    `json:"terms"`      // version of the terms the user agreed to ("" = not yet)
 	LinkAll     bool      `json:"linkAll"`    // also open clash:// and sing-box:// links
 	SelfUpdate  bool      `json:"selfUpdate"` // download signed app updates
+	Block       bool      `json:"block"`      // while reconnecting keep the system proxy on, so nothing goes out unprotected
+	Pin         string    `json:"pin"`        // Key of the server the user chose by hand ("" = automatic)
+	Tor         bool      `json:"tor"`        // Tor mode: traffic goes through Tor, Tor through the server (tor.go)
 	V           int       `json:"v"`          // settings version, for upgrades
 }
 
 func defaultSettings() Settings {
 	return Settings{Bypass: true, SysProxy: true, AutoUpdate: true, SelfUpdate: true, AutoConnect: true, CheckSecs: 60,
-		TestURL: defaultTestURL, V: 3}
+		TestURL: defaultTestURL, ClashAPI: true, V: 4}
 }
 
 func loadSettings() Settings {
 	s := defaultSettings()
-	if b, err := os.ReadFile(filepath.Join(dataDir, "settings.json")); err == nil {
+	if b := readSettings(); b != nil {
 		s.V = 0 // an existing file without a version is from an older release
 		_ = json.Unmarshal(b, &s)
 	}
@@ -78,9 +83,11 @@ func loadSettings() Settings {
 	if s.CheckSecs < 15 {
 		s.CheckSecs = 60
 	}
-	s.ClashAPI = true // Clash dashboards work from the first start, no setting needed
-	if s.APISecret == "" {
-		s.APISecret = randHex(12)
+	if s.V < 4 { // v1.10: the dashboard switch is real now; it starts on, as before
+		s.ClashAPI, s.V = true, 4
+	}
+	if len(s.APISecret) < 32 { // 128-bit secret (older releases used 48 bits)
+		s.APISecret = randHex(16)
 	}
 	return s
 }
@@ -104,12 +111,18 @@ type App struct {
 	restart int
 
 	mixed, apiPort int
+	probePort      int        // local port routed through the speed-test selector
+	sf             statsFile  // smoothed per-server figures, kept in nodestats.json
+	hyst           hysteresis // state of the switching rule
 	secret         string
 	active         string
 	pinned         bool
 	userPin        string // node the user picked by hand ("" = automatic)
 	liveMS         int    // last real request through the proxy
 	hist           []histPt
+	evSeq          int
+	events         []evt
+	delayErrs      []string
 	swSeq          int
 	swInfo         *switchView
 	proxyFixAt     time.Time
@@ -124,6 +137,14 @@ type App struct {
 
 	up, down      int64
 	cancelTraffic context.CancelFunc
+	sessUp        int64     // bytes since the user connected (reconnects in between count on)
+	sessDown      int64     //
+	sessSince     time.Time // when that was
+	exitIP        exitView  // how websites see us, from the last check
+	blocked       bool      // not connected, but the system proxy was left on so nothing goes out unprotected
+	connGen       int       // counts connect attempts and cancels: an older retry loop stops itself
+
+	wake chan struct{} // wakeLoop -> fastestLoop: the PC just woke up
 
 	checks   []checkResult
 	checking bool
@@ -139,14 +160,25 @@ type App struct {
 
 	upd updateState
 
-	token  string
+	token        string
+	controlToken string // separate key for /_quit, /_show and /_import; a program that reads it cannot drive the API
+	gate         string // per-run key: only the app.s own window gets it, and with it the page that holds the token
 	lastHB time.Time
 }
 
 func newApp() *App {
 	a := &App{
 		set: loadSettings(), delays: map[string]int{}, inCfg: map[string]bool{},
-		token: randHex(16), geoCache: loadGeoCache(), geoTried: map[string]bool{},
+		token: tokenOrRandom(), geoCache: loadGeoCache(), geoTried: map[string]bool{}, wake: make(chan struct{}, 1),
+		sf:   loadStats(),
+		gate: gateOrRandom(),
+	}
+	// On Android the host app already knows SHARKOXY_TOKEN, so it is also the control key. On Windows the
+	// control key is a different random value, written to control.token for the installer and a second launch.
+	if isAndroid {
+		a.controlToken = a.token
+	} else {
+		a.controlToken = randHex(16)
 	}
 	a.nodes = nodesFromProfiles(a.set.Profiles)
 	if p := corePath(); p != "" {
@@ -155,9 +187,56 @@ func newApp() *App {
 	return a
 }
 
+func settingsPath() string { return filepath.Join(dataDir, "settings.json") }
+
+// readSettings returns settings.json, or the copy of the last good one when a crash or power cut damaged it.
+// The damaged file is kept as settings.broken.json. nil = a new install.
+func readSettings() []byte {
+	b, err := os.ReadFile(settingsPath())
+	if err == nil && json.Valid(b) {
+		return b
+	}
+	if bak, berr := os.ReadFile(settingsPath() + ".bak"); berr == nil && json.Valid(bak) {
+		log.Println("settings.json is missing or damaged, using the last good copy")
+		_ = os.Rename(settingsPath(), filepath.Join(dataDir, "settings.broken.json"))
+		return bak
+	}
+	return nil
+}
+
+// writeFileAtomic writes to a temp file on disk first and then swaps it in, so a power cut leaves either the
+// old file or the new one, never half of one.
+func writeFileAtomic(path string, b []byte) error {
+	tmp := path + ".tmp"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(b)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// saveLocked writes the settings (they hold the user's servers) and keeps the previous good file beside them.
 func (a *App) saveLocked() {
 	b, _ := json.MarshalIndent(a.set, "", "  ")
-	_ = os.WriteFile(filepath.Join(dataDir, "settings.json"), b, 0o600)
+	if old, err := os.ReadFile(settingsPath()); err == nil && json.Valid(old) {
+		if bytes.Equal(old, b) {
+			return
+		}
+		_ = writeFileAtomic(settingsPath()+".bak", old)
+	}
+	if err := writeFileAtomic(settingsPath(), b); err != nil {
+		log.Println("saving settings:", err)
+	}
 }
 
 func (a *App) setErr(err error) {
@@ -165,6 +244,7 @@ func (a *App) setErr(err error) {
 	if err != nil {
 		a.err = err.Error()
 		log.Println("error:", err)
+		a.noteLocked("error", "Something went wrong", a.err)
 	}
 	a.mu.Unlock()
 }
@@ -190,7 +270,19 @@ func (a *App) end() {
 
 func proxyMarker() string { return filepath.Join(dataDir, "sysproxy.on") }
 
+// applySysProxy points Windows at us, or takes that back. Off only touches a proxy that we switched on and that
+// still points at us: another proxy program (or another copy of Sharkoxy) must not lose its own setting.
 func applySysProxy(on bool, addr string) {
+	if !on {
+		ours, err := os.ReadFile(proxyMarker())
+		if err != nil {
+			return
+		}
+		if len(ours) > 0 && !sysProxyIs(string(ours)) {
+			_ = os.Remove(proxyMarker())
+			return
+		}
+	}
 	if err := setSystemProxy(on, addr); err != nil {
 		log.Println("system proxy:", err)
 		return
@@ -330,8 +422,15 @@ func (a *App) onCoreExit(cmd *exec.Cmd) {
 	if !unexpected {
 		return
 	}
-	applySysProxy(false, "") // never leave apps pointed at a dead proxy
+	a.mu.Lock()
+	keep := was && a.set.Block
+	a.blocked = keep
+	a.mu.Unlock()
+	if !keep {
+		applySysProxy(false, "") // never leave apps pointed at a dead proxy
+	}
 	if was {
+		a.note("warn", "The engine stopped", "Sharkoxy is starting it again")
 		go a.recoverCore()
 	}
 }
@@ -356,8 +455,13 @@ func (a *App) connect() error {
 		a.mu.Unlock()
 	}
 
-	alive := probeAlive(nodes)
+	// Every server goes into the engine: a server that misses one quick dial is not dead for the whole session
+	// (audit item 6), and skipping the dial saves up to 2.5 s.
 	mixed, err := freePortPrefer(7890) // the usual Clash port: stable across restarts
+	if err != nil {
+		return err
+	}
+	probe, err := freePort()
 	if err != nil {
 		return err
 	}
@@ -372,7 +476,16 @@ func (a *App) connect() error {
 	if set.ClashAPI {
 		secret = set.APISecret
 	}
-	cfg, err := buildConfig(alive, set, mixed, api, secret, ver)
+	var tp torPorts
+	if set.Tor {
+		if tp.Socks, err = freePort(); err == nil {
+			tp.Up, err = freePort()
+		}
+		if err != nil {
+			return err
+		}
+	}
+	cfg, err := buildConfig(nodes, set, mixed, api, probe, secret, ver, tp)
 	if err != nil {
 		return err
 	}
@@ -381,22 +494,16 @@ func (a *App) connect() error {
 		return err
 	}
 	inCfg := map[string]bool{}
-	for _, n := range alive {
+	for _, n := range nodes {
 		inCfg[n.ID] = true
 	}
 	delays := map[string]int{}
-	for _, n := range nodes {
-		if !inCfg[n.ID] {
-			delays[n.ID] = -1
-		}
-	}
 	a.mu.Lock()
-	a.mixed, a.apiPort, a.secret = mixed, api, secret
+	a.mixed, a.apiPort, a.probePort, a.secret = mixed, api, probe, secret
+	a.hyst = hysteresis{}
 	a.delays, a.inCfg = delays, inCfg
 	a.active, a.pinned, a.liveMS = "", false, 0
-	if !inCfg[a.userPin] {
-		a.userPin = ""
-	}
+	a.userPin = a.idOfKeyLocked(a.set.Pin) // by key: the choice survives a restart and a subscription update
 	a.up, a.down = 0, 0
 	a.checks = nil
 	a.mu.Unlock()
@@ -423,20 +530,118 @@ func (a *App) connect() error {
 	if pin != "" {
 		_ = a.apiCall("PUT", "/proxies/proxy", map[string]string{"name": pin}, 5*time.Second, nil)
 	}
-	// Pick a working server and prove it carries traffic BEFORE the system proxy points at us.
+	// Pick a working server and prove it carries traffic BEFORE the system proxy points at us. Fast path:
+	// the server that worked last time (see initialSelect).
 	if err := a.initialSelect(); err != nil {
 		return err
+	}
+	// Tor mode: Tor must be fully up before anything is pointed at us (fail closed: never without Tor)
+	if tp.Socks > 0 {
+		if err := a.startTor(tp); err != nil {
+			return fmt.Errorf("Tor mode: %v. The proxy was not switched on, so nothing went out without Tor", err)
+		}
+	}
+	if a.cancelled() {
+		return errCancelled
 	}
 	if set.SysProxy {
 		applySysProxy(true, fmt.Sprintf("127.0.0.1:%d", mixed))
 	}
-	go a.testAll(true) // refine: best-of-3 on every server
+	a.mu.Lock()
+	a.blocked = false
+	if a.sessSince.IsZero() {
+		a.sessSince = time.Now()
+	}
+	a.mu.Unlock()
+	go a.refine() // full test and speed tests in the background, without moving traffic
 	go a.resolveGeo()
+	a.mu.Lock()
+	a.noteLocked("ok", "Connected", a.nameOf(a.active))
+	a.mu.Unlock()
 	return nil
 }
 
-func (a *App) disconnect() {
+// errCancelled: the user pressed the button again while it was connecting. Not a failure, never shown.
+var errCancelled = errors.New("cancelled")
+
+// cancelled reports whether the user asked to stop (restart 99 = "never restart by yourself").
+func (a *App) cancelled() bool {
 	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.restart == 99
+}
+
+// startConnect is every "Connect" the user asks for (window, tray, picking a server while offline).
+func (a *App) startConnect() error {
+	if err := a.begin("connecting"); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.restart = 0
+	a.sessUp, a.sessDown, a.sessSince = 0, 0, time.Time{}
+	a.connGen++
+	gen := a.connGen
+	a.mu.Unlock()
+	go a.connectLoop(gen, true)
+	return nil
+}
+
+// stopConnect is every "Disconnect" the user asks for: nothing may connect by itself afterwards.
+func (a *App) stopConnect() {
+	a.mu.Lock()
+	a.restart = 99
+	a.connGen++
+	a.sessSince = time.Time{}
+	a.mu.Unlock()
+	a.disconnect()
+}
+
+// connectLoop connects, trying again for about 5 minutes. A connect the user asked for only repeats while the
+// PC itself has no internet; any other failure is shown at once. At login (asked = false) the network may
+// not be up yet, so every failure repeats. The first attempt of an asked connect already holds "busy".
+func (a *App) connectLoop(gen int, asked bool) {
+	for i := 0; ; i++ {
+		if (i > 0 || !asked) && a.begin("connecting") != nil {
+			return
+		}
+		err := a.connect()
+		if err != nil {
+			a.disconnect()
+		}
+		a.end()
+		a.mu.Lock()
+		stale, down := a.connGen != gen || a.restart == 99, a.netDown
+		if err != nil && !stale {
+			a.err = err.Error()
+		}
+		a.mu.Unlock()
+		switch {
+		case err == nil || stale:
+			return
+		case i >= 29 || asked && !down:
+			a.setErr(err)
+			return
+		}
+		time.Sleep(10 * time.Second)
+		a.mu.Lock()
+		stale = a.connGen != gen
+		a.mu.Unlock()
+		if stale {
+			return
+		}
+	}
+}
+
+func (a *App) disconnect() { a.stop(false) }
+
+// stop ends the engine. keepProxy leaves the system proxy pointed at the closed port ("Block traffic while
+// reconnecting"): programs then fail instead of quietly going out without protection.
+func (a *App) stop(keepProxy bool) {
+	a.mu.Lock()
+	if a.running && !keepProxy {
+		a.noteLocked("info", "Disconnected", "")
+	}
+	a.blocked = keepProxy
 	a.running = false
 	a.testing = false
 	a.active, a.pinned, a.liveMS = "", false, 0
@@ -446,7 +651,10 @@ func (a *App) disconnect() {
 		a.cancelTraffic = nil
 	}
 	a.mu.Unlock()
-	applySysProxy(false, "")
+	if !keepProxy {
+		applySysProxy(false, "")
+	}
+	stopTor()
 	a.killCore()
 }
 
@@ -471,6 +679,7 @@ func (a *App) streamTraffic(ctx context.Context, port int, secret string) {
 		if json.Unmarshal(sc.Bytes(), &t) == nil {
 			a.mu.Lock()
 			a.up, a.down = t.Up, t.Down
+			a.sessUp, a.sessDown = a.sessUp+t.Up, a.sessDown+t.Down // one line a second
 			a.hist = append(a.hist, histPt{t.Down, t.Up, a.liveMS})
 			if len(a.hist) > 90 {
 				a.hist = a.hist[len(a.hist)-90:]
@@ -500,7 +709,7 @@ func (a *App) refresh() {
 	if !a.running {
 		return
 	}
-	if sel, ok := pr.Proxies["proxy"]; ok {
+	if sel, ok := pr.Proxies["proxy"]; ok && a.active != "" { // "" = still choosing: the selector shows its default
 		a.active = sel.Now
 	}
 	a.pinned = a.userPin != ""
@@ -510,21 +719,45 @@ func (a *App) refresh() {
 func (a *App) selectNode(id string) error {
 	if id == "" || id == "auto" {
 		a.mu.Lock()
-		a.userPin = ""
+		a.userPin, a.set.Pin = "", ""
 		a.pinned = false
+		a.saveLocked()
+		running := a.running
 		a.mu.Unlock()
+		if !running {
+			return nil
+		}
 		a.pickBest()
 		go a.testAll(false)
 		a.refresh()
 		return nil
 	}
-	if err := a.apiCall("PUT", "/proxies/proxy", map[string]string{"name": id}, 5*time.Second, nil); err != nil {
-		return err
+	a.mu.Lock()
+	key, running := "", a.running
+	for _, n := range a.nodes {
+		if n.ID == id {
+			key = n.Key
+		}
+	}
+	a.mu.Unlock()
+	if key == "" {
+		return errors.New("that server is no longer in the list")
+	}
+	if running {
+		if err := a.apiCall("PUT", "/proxies/proxy", map[string]string{"name": id}, 5*time.Second, nil); err != nil {
+			return err
+		}
 	}
 	a.mu.Lock()
-	a.userPin = id
+	a.userPin, a.set.Pin = id, key
+	a.exitIP = exitView{}
+	a.saveLocked()
 	a.mu.Unlock()
+	if !running {
+		return a.startConnect() // picking a server while offline means "connect to this one"
+	}
 	a.refresh()
+	go a.lookupExit()
 	return nil
 }
 
@@ -536,8 +769,27 @@ func (a *App) reconnect() error {
 	if !was {
 		return nil
 	}
-	a.disconnect()
+	a.mu.Lock()
+	keep := a.set.Block
+	a.mu.Unlock()
+	a.stop(keep)
 	return a.connect()
+}
+
+// reconnectOrRecover is for changes nobody may be watching (a subscription update at night): when the new
+// configuration does not come up at once, the recovery loop keeps trying instead of leaving the PC offline.
+func (a *App) reconnectOrRecover() error {
+	err := a.reconnect()
+	if errors.Is(err, errCancelled) {
+		a.disconnect()
+	} else if err != nil {
+		a.mu.Lock()
+		keep := a.set.Block && len(a.nodes) > 0
+		a.mu.Unlock()
+		a.stop(keep)
+		go a.recoverCore()
+	}
+	return err
 }
 
 // ---- stability watchdog --------------------------------------------------------
@@ -577,6 +829,8 @@ func (a *App) runChecks() {
 
 	res := make([]checkResult, len(checkTargets))
 	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() { defer wg.Done(); a.lookupExit() }()
 	for i, t := range checkTargets {
 		wg.Add(1)
 		go func(i int, name, u string, direct bool) {
@@ -663,6 +917,7 @@ var themeHook func()
 
 func (a *App) quit() {
 	a.disconnect()
+	_ = os.Remove(controlTokenPath())
 	if quitHook != nil {
 		quitHook()
 	}
@@ -682,6 +937,10 @@ type nodeView struct {
 	Lon    float64 `json:"lon"`
 	Place  string  `json:"place"`
 	Src    string  `json:"src"`
+	// Smoothed figures behind the choice (0 = not measured yet). Additive: the old UI ignores them.
+	Mbps   float64 `json:"mbps,omitempty"`
+	Jitter int     `json:"jitter,omitempty"`
+	Loss   int     `json:"loss,omitempty"` // percent
 }
 
 type histPt struct {
@@ -690,12 +949,54 @@ type histPt struct {
 	P int   `json:"p"`
 }
 
+// exitView is how websites see us: the address and country the traffic comes out at.
+type exitView struct {
+	IP  string `json:"ip"`
+	Loc string `json:"loc"` // two-letter country code
+}
+
+// lookupExit asks Cloudflare, through the proxy, which address the request came from (the speed tests already
+// use Cloudflare, so no new party learns anything). Shown on Home only, never logged.
+func (a *App) lookupExit() {
+	a.mu.Lock()
+	port, was := a.mixed, a.active
+	a.mu.Unlock()
+	var v exitView
+	resp, err := proxyClient(port, 8*time.Second).Get("https://www.cloudflare.com/cdn-cgi/trace")
+	if err == nil {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		resp.Body.Close()
+		v = parseTrace(string(b))
+	}
+	a.mu.Lock()
+	if a.active == was { // a switch in between: the answer is about the old server
+		a.exitIP = v
+	}
+	a.mu.Unlock()
+}
+
+func parseTrace(s string) (v exitView) {
+	for _, l := range strings.Split(s, "\n") {
+		k, val, _ := strings.Cut(strings.TrimSpace(l), "=")
+		switch {
+		case k == "ip" && net.ParseIP(val) != nil:
+			v.IP = val
+		case k == "loc" && len(val) == 2:
+			v.Loc = val
+		}
+	}
+	return v
+}
+
 type importView struct {
 	URL  string `json:"url"`
 	Name string `json:"name"`
 }
 
 type stateView struct {
+	Android bool        `json:"android,omitempty"`
+	Events  []evt       `json:"events"`
+	EvSeq   int         `json:"evSeq"`
 	Hist    []histPt    `json:"hist"`
 	Switch  *switchView `json:"switch,omitempty"`
 	Import  *importView `json:"import,omitempty"`
@@ -722,8 +1023,15 @@ type stateView struct {
 	Down      int64         `json:"down"`
 	Checks    []checkResult `json:"checks"`
 	Checking  bool          `json:"checking"`
-	Profiles  []profileView `json:"profiles"`
-	Settings  struct {
+	Exit      exitView      `json:"exit"`
+	Blocked   bool          `json:"blocked"`
+	Session   struct {
+		Since int64 `json:"since"` // unix seconds, 0 = not connected
+		Up    int64 `json:"up"`
+		Down  int64 `json:"down"`
+	} `json:"session"`
+	Profiles []profileView `json:"profiles"`
+	Settings struct {
 		Bypass      bool   `json:"bypass"`
 		SysProxy    bool   `json:"sysProxy"`
 		TestURL     string `json:"testUrl"`
@@ -742,7 +1050,10 @@ type stateView struct {
 		LinkAll     bool   `json:"linkAll"`
 		Lang        string `json:"lang"`
 		Terms       string `json:"terms"`
+		Tor         bool   `json:"tor"`
+		Block       bool   `json:"block"`
 	} `json:"settings"`
+	Tor    torView `json:"tor"`
 	Update struct {
 		Available string `json:"available"`
 		Ready     bool   `json:"ready"`
@@ -785,12 +1096,26 @@ func (a *App) stateView() stateView {
 		v.Import = &importView{URL: p.URL, Name: p.Name}
 	}
 	v.Settings.LinkAll = a.set.LinkAll
+	v.Settings.Tor = a.set.Tor
+	v.Settings.Block = a.set.Block
+	v.Exit, v.Blocked = a.exitIP, a.blocked
+	if !a.sessSince.IsZero() {
+		v.Session.Since = a.sessSince.Unix()
+	}
+	v.Session.Up, v.Session.Down = a.sessUp, a.sessDown
+	v.Tor = torSnapshot()
 	v.Settings.Lang = a.set.Lang
 	v.Settings.Terms = a.set.Terms
 	v.Checks, v.Checking = a.checks, a.checking
 	v.Nodes = make([]nodeView, 0, len(a.nodes))
 	for _, n := range a.nodes {
 		nv := nodeView{ID: n.ID, Name: n.Name, Type: n.Type, Server: n.Server, Delay: a.delays[n.ID], Src: n.Src}
+		if s := a.sf.Stats[n.Key]; s != nil {
+			if s.mbpsKnown(time.Now()) {
+				nv.Mbps = math.Round(s.Mbps*10) / 10
+			}
+			nv.Jitter, nv.Loss = int(s.Jit+0.5), int(s.Loss*100+0.5)
+		}
 		g := n.Geo
 		if g == nil {
 			g = a.geoCache[n.Server]
@@ -812,6 +1137,9 @@ func (a *App) stateView() stateView {
 	v.Update.Checking, v.Update.Checked = a.upd.Checking, a.upd.Checked
 	v.Settings.SelfUpdate = s.SelfUpdate
 	v.Settings.Theme = s.Theme
+	v.Android = isAndroid
+	v.Events = a.events
+	v.EvSeq = a.evSeq
 	v.Settings.NoAnim = s.NoAnim
 	v.Settings.Bypass, v.Settings.SysProxy = s.Bypass, s.SysProxy
 	v.Settings.TestURL, v.Settings.Mirror = s.TestURL, s.Mirror

@@ -2,29 +2,34 @@
 
 package main
 
-// Native Windows shell: a real top-level window that hosts Microsoft WebView2 (the Edge engine),
-// a system-tray icon with a menu, close-to-tray, and "second launch brings up the first window".
-// Written against plain Win32 / COM through syscall, so it needs no third-party Go modules.
-// If WebView2 can't start, the window falls back to an Edge/Chrome app window.
+// Native Windows pieces shared by both window hosts: the tray icon and its menu, the hidden host window
+// (second-launch hand-over, Explorer restarts, log-off), the title-bar colours and the system language.
+// The legacy WebView2 host is in webview_windows.go; the Wails host (default) is in shell_wails_windows.go.
 
 import (
 	_ "embed"
 	"fmt"
 	"log"
-	"os"
 	"os/exec"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 	"unsafe"
 )
 
-//go:embed assets/WebView2Loader.dll
-var loaderDLL []byte
-
 //go:embed assets/app.ico
 var iconICO []byte
+
+// Tray icons, one per connection state, each with 16/20/24/32 px images (made by tools/mkicons).
+var (
+	//go:embed assets/icons/tray-off.ico
+	trayOffICO []byte
+	//go:embed assets/icons/tray-connecting.ico
+	trayConnectingICO []byte
+	//go:embed assets/icons/tray-connected.ico
+	trayConnectedICO []byte
+	//go:embed assets/icons/tray-error.ico
+	trayErrorICO []byte
+)
 
 var (
 	user32   = syscall.NewLazyDLL("user32.dll")
@@ -33,36 +38,38 @@ var (
 	ole32    = syscall.NewLazyDLL("ole32.dll")
 	gdi32    = syscall.NewLazyDLL("gdi32.dll")
 
-	pRegisterClassEx  = user32.NewProc("RegisterClassExW")
-	pDwmSetAttr       = syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
-	pCreateWindowEx   = user32.NewProc("CreateWindowExW")
-	pDefWindowProc    = user32.NewProc("DefWindowProcW")
-	pDestroyWindow    = user32.NewProc("DestroyWindow")
-	pShowWindow       = user32.NewProc("ShowWindow")
-	pSetForeground    = user32.NewProc("SetForegroundWindow")
-	pGetMessage       = user32.NewProc("GetMessageW")
-	pTranslateMessage = user32.NewProc("TranslateMessage")
-	pDispatchMessage  = user32.NewProc("DispatchMessageW")
-	pPostMessage      = user32.NewProc("PostMessageW")
-	pGetClientRect    = user32.NewProc("GetClientRect")
-	pLoadImage        = user32.NewProc("LoadImageW")
-	pLoadCursor       = user32.NewProc("LoadCursorW")
-	pCreatePopupMenu  = user32.NewProc("CreatePopupMenu")
-	pAppendMenu       = user32.NewProc("AppendMenuW")
-	pTrackPopupMenu   = user32.NewProc("TrackPopupMenu")
-	pDestroyMenu      = user32.NewProc("DestroyMenu")
-	pGetCursorPos     = user32.NewProc("GetCursorPos")
-	pRegisterWinMsg   = user32.NewProc("RegisterWindowMessageW")
-	pSetTimer         = user32.NewProc("SetTimer")
-	pKillTimer        = user32.NewProc("KillTimer")
-	pSysParamsInfo    = user32.NewProc("SystemParametersInfoW")
-	pSetWindowPos     = user32.NewProc("SetWindowPos")
-	pGetDpiForSystem  = user32.NewProc("GetDpiForSystem")
-	pSetDpiAwareness  = user32.NewProc("SetProcessDpiAwarenessContext")
-	pGetModuleHandle  = kernel32.NewProc("GetModuleHandleW")
-	pShellNotifyIcon  = shell32.NewProc("Shell_NotifyIconW")
-	pCoInitializeEx   = ole32.NewProc("CoInitializeEx")
-	pCreateSolidBrush = gdi32.NewProc("CreateSolidBrush")
+	pRegisterClassEx   = user32.NewProc("RegisterClassExW")
+	pDwmSetAttr        = syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+	pCreateWindowEx    = user32.NewProc("CreateWindowExW")
+	pDefWindowProc     = user32.NewProc("DefWindowProcW")
+	pDestroyWindow     = user32.NewProc("DestroyWindow")
+	pShowWindow        = user32.NewProc("ShowWindow")
+	pSetForeground     = user32.NewProc("SetForegroundWindow")
+	pGetMessage        = user32.NewProc("GetMessageW")
+	pTranslateMessage  = user32.NewProc("TranslateMessage")
+	pDispatchMessage   = user32.NewProc("DispatchMessageW")
+	pPostMessage       = user32.NewProc("PostMessageW")
+	pGetClientRect     = user32.NewProc("GetClientRect")
+	pLoadImage         = user32.NewProc("LoadImageW")
+	pLoadCursor        = user32.NewProc("LoadCursorW")
+	pCreatePopupMenu   = user32.NewProc("CreatePopupMenu")
+	pAppendMenu        = user32.NewProc("AppendMenuW")
+	pTrackPopupMenu    = user32.NewProc("TrackPopupMenu")
+	pDestroyMenu       = user32.NewProc("DestroyMenu")
+	pGetCursorPos      = user32.NewProc("GetCursorPos")
+	pRegisterWinMsg    = user32.NewProc("RegisterWindowMessageW")
+	pSetTimer          = user32.NewProc("SetTimer")
+	pGetSystemMetrics  = user32.NewProc("GetSystemMetrics")
+	pCreateIconFromRes = user32.NewProc("CreateIconFromResourceEx")
+	pKillTimer         = user32.NewProc("KillTimer")
+	pSysParamsInfo     = user32.NewProc("SystemParametersInfoW")
+	pSetWindowPos      = user32.NewProc("SetWindowPos")
+	pGetDpiForSystem   = user32.NewProc("GetDpiForSystem")
+	pSetDpiAwareness   = user32.NewProc("SetProcessDpiAwarenessContext")
+	pGetModuleHandle   = kernel32.NewProc("GetModuleHandleW")
+	pShellNotifyIcon   = shell32.NewProc("Shell_NotifyIconW")
+	pCoInitializeEx    = ole32.NewProc("CoInitializeEx")
+	pCreateSolidBrush  = gdi32.NewProc("CreateSolidBrush")
 )
 
 const (
@@ -136,6 +143,7 @@ var (
 	shellURL   string
 	hostHwnd   uintptr
 	mainHwnd   uintptr
+	showMainFn func()
 	hIcon      uintptr
 	hInstance  uintptr
 	dpiScale   = 1.0
@@ -157,246 +165,6 @@ func safe(name string) {
 	}
 }
 
-// ---- COM helpers ------------------------------------------------------------------
-
-func vcall(obj uintptr, idx int, args ...uintptr) uintptr {
-	vtbl := *(*uintptr)(unsafe.Pointer(obj))
-	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(idx)*unsafe.Sizeof(uintptr(0))))
-	r, _, _ := syscall.SyscallN(fn, append([]uintptr{obj}, args...)...)
-	return r
-}
-func comAddRef(o uintptr) {
-	if o != 0 {
-		vcall(o, 1)
-	}
-}
-func comRelease(o uintptr) {
-	if o != 0 {
-		vcall(o, 2)
-	}
-}
-
-// a COM object implemented in Go: pointer to a vtable of {QueryInterface, AddRef, Release, Invoke}
-type comObj struct{ vtbl *[4]uintptr }
-
-func newHandler(invoke func(this, hr, p uintptr) uintptr) *comObj {
-	o := &comObj{}
-	o.vtbl = &[4]uintptr{
-		syscall.NewCallback(func(this, iid, ppv uintptr) uintptr { // QueryInterface: always ourselves
-			if ppv != 0 {
-				*(*uintptr)(unsafe.Pointer(ppv)) = this
-			}
-			return 0
-		}),
-		syscall.NewCallback(func(this uintptr) uintptr { return 1 }),
-		syscall.NewCallback(func(this uintptr) uintptr { return 1 }),
-		syscall.NewCallback(func(this, hr, p uintptr) uintptr {
-			defer safe("webview callback")
-			return invoke(this, hr, p)
-		}),
-	}
-	return o
-}
-
-var envHandler, ctrlHandler *comObj
-
-func initHandlers() {
-	envHandler = newHandler(func(this, hr, env uintptr) uintptr {
-		if int32(hr) < 0 || env == 0 {
-			log.Printf("webview2: environment failed (0x%x)", uint32(hr))
-			fallbackWindow()
-			return 0
-		}
-		comAddRef(env)
-		wvEnv = env
-		if mainHwnd == 0 {
-			return 0
-		}
-		if r := vcall(env, 3, mainHwnd, uintptr(unsafe.Pointer(ctrlHandler))); int32(r) < 0 {
-			log.Printf("webview2: controller failed (0x%x)", uint32(r))
-			fallbackWindow()
-		}
-		return 0
-	})
-	ctrlHandler = newHandler(func(this, hr, ctrl uintptr) uintptr {
-		if int32(hr) < 0 || ctrl == 0 {
-			log.Printf("webview2: controller creation failed (0x%x)", uint32(hr))
-			fallbackWindow()
-			return 0
-		}
-		comAddRef(ctrl)
-		wvCtrl = ctrl
-		outPtr = 0
-		vcall(ctrl, 25, uintptr(unsafe.Pointer(&outPtr))) // get_CoreWebView2
-		wvView = outPtr
-		comAddRef(wvView)
-		// tidy the page: no status bar, no browser context menu
-		outPtr = 0
-		if vcall(wvView, 3, uintptr(unsafe.Pointer(&outPtr))) == 0 && outPtr != 0 { // get_Settings
-			vcall(outPtr, 10, 0) // put_IsStatusBarEnabled(false)
-			vcall(outPtr, 14, 0) // put_AreDefaultContextMenusEnabled(false)
-			vcall(outPtr, 12, 0) // put_AreDevToolsEnabled(false): it should feel like an app, not a browser
-			comRelease(outPtr)
-		}
-		resizeWV()
-		nav := u16(shellURL)
-		vcall(wvView, 5, up(nav)) // Navigate
-		runtime.KeepAlive(nav)
-		vcall(ctrl, 4, 1)  // put_IsVisible(true)
-		vcall(ctrl, 12, 0) // MoveFocus(programmatic)
-		log.Println("webview2: ready")
-		return 0
-	})
-}
-
-func resizeWV() {
-	if wvCtrl == 0 || mainHwnd == 0 {
-		return
-	}
-	pGetClientRect.Call(mainHwnd, uintptr(unsafe.Pointer(&rcScratch)))
-	vcall(wvCtrl, 6, uintptr(unsafe.Pointer(&rcScratch))) // put_Bounds
-}
-
-func closeWV() {
-	if wvCtrl != 0 {
-		vcall(wvCtrl, 24) // Close
-		comRelease(wvCtrl)
-	}
-	comRelease(wvView)
-	comRelease(wvEnv)
-	wvCtrl, wvView, wvEnv = 0, 0, 0
-}
-
-func ensureLoader() (string, error) {
-	dir := filepath.Join(dataDir, "webview2")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", err
-	}
-	p := filepath.Join(dir, "WebView2Loader.dll")
-	if st, err := os.Stat(p); err != nil || st.Size() != int64(len(loaderDLL)) {
-		if err := os.WriteFile(p, loaderDLL, 0o755); err != nil {
-			return "", err
-		}
-	}
-	return p, nil
-}
-
-func startWebView() {
-	// The page is served by this very program on 127.0.0.1. Never route it through the Windows system proxy
-	// (that is our own proxy, which is down while disconnected or restarting: that was the Edge "no connection" page).
-	_ = os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--no-proxy-server --disable-features=msSmartScreenProtection")
-	if runtime.GOARCH != "amd64" {
-		fallbackWindow()
-		return
-	}
-	p, err := ensureLoader()
-	if err != nil {
-		log.Println("webview2: loader:", err)
-		fallbackWindow()
-		return
-	}
-	dll, err := syscall.LoadDLL(p)
-	if err != nil {
-		log.Println("webview2: load:", err)
-		fallbackWindow()
-		return
-	}
-	proc, err := dll.FindProc("CreateCoreWebView2EnvironmentWithOptions")
-	if err != nil {
-		log.Println("webview2: proc:", err)
-		fallbackWindow()
-		return
-	}
-	udf := u16(filepath.Join(dataDir, "webview"))
-	r, _, _ := proc.Call(0, up(udf), 0, uintptr(unsafe.Pointer(envHandler)))
-	runtime.KeepAlive(udf)
-	if int32(r) < 0 {
-		log.Printf("webview2: runtime not available (0x%x)", uint32(r))
-		fallbackWindow()
-	}
-}
-
-// fallbackWindow is used when WebView2 can't run: close our window, open the UI in Edge/Chrome app mode.
-func fallbackWindow() {
-	if mainHwnd != 0 {
-		h := mainHwnd
-		pDestroyWindow.Call(h)
-	}
-	openWindow(shellURL, nil)
-}
-
-// ---- windows -------------------------------------------------------------------------
-
-func mainProc(hwnd, msg, wp, lp uintptr) uintptr {
-	defer safe("mainProc")
-	switch msg {
-	case wmSize:
-		resizeWV()
-		return 0
-	case wmSetFocus:
-		if wvCtrl != 0 {
-			vcall(wvCtrl, 12, 0)
-		}
-		return 0
-	case wmGetMinMaxInfo:
-		mm := (*[10]int32)(unsafe.Pointer(lp))
-		mm[6], mm[7] = int32(420*dpiScale), int32(540*dpiScale)
-		return 0
-	case wmDpiChanged:
-		r := (*winRect)(unsafe.Pointer(lp))
-		pSetWindowPos.Call(hwnd, 0, uintptr(r.L), uintptr(r.T), uintptr(r.R-r.L), uintptr(r.B-r.T), 0x4|0x10)
-		return 0
-	case wmTimer:
-		pKillTimer.Call(hwnd, 1)
-		if wvCtrl == 0 && mainHwnd == hwnd {
-			log.Println("webview2: did not start in time")
-			fallbackWindow()
-		}
-		return 0
-	case 0x0010: // WM_CLOSE: hide to the tray instead of destroying the window and the page inside it
-		pShowWindow.Call(hwnd, 0)
-		return 0
-	case wmDestroy: // window really going away
-		closeWV()
-		mainHwnd = 0
-		return 0
-	}
-	r, _, _ := pDefWindowProc.Call(hwnd, msg, wp, lp)
-	return r
-}
-
-func showMain() {
-	if mainHwnd != 0 {
-		pShowWindow.Call(mainHwnd, swRestore)
-		pSetForeground.Call(mainHwnd)
-		return
-	}
-	// size: 1120x780 (scaled for DPI), kept inside the work area and centred
-	var wa winRect
-	pSysParamsInfo.Call(0x30, 0, uintptr(unsafe.Pointer(&wa)), 0)
-	w, h := int32(1120*dpiScale), int32(780*dpiScale)
-	if aw := wa.R - wa.L; aw > 0 && w > aw {
-		w = aw
-	}
-	if ah := wa.B - wa.T; ah > 0 && h > ah {
-		h = ah
-	}
-	x, y := wa.L+(wa.R-wa.L-w)/2, wa.T+(wa.B-wa.T-h)/2
-	r, _, err := pCreateWindowEx.Call(0, up(u16("SharkoxyMain")), up(u16("Sharkoxy")), wsOverlappedWindow|wsClipChildren,
-		uintptr(x), uintptr(y), uintptr(w), uintptr(h), 0, 0, hInstance, 0)
-	if r == 0 {
-		log.Println("shell: CreateWindow:", err)
-		openWindow(shellURL, nil)
-		return
-	}
-	mainHwnd = r
-	themeTitleBar(r)
-	pShowWindow.Call(r, swShow)
-	pSetForeground.Call(r)
-	pSetTimer.Call(r, 1, 20000, 0) // safety net: fall back if WebView2 hangs
-	startWebView()
-}
-
 func hostProc(hwnd, msg, wp, lp uintptr) uintptr {
 	defer safe("hostProc")
 	switch msg {
@@ -409,6 +177,11 @@ func hostProc(hwnd, msg, wp, lp uintptr) uintptr {
 			showMain()
 		case 0x205: // right click
 			trayMenu(hwnd)
+		}
+		return 0
+	case 0x0113: // WM_TIMER
+		if wp == trayTimer {
+			trayRefresh()
 		}
 		return 0
 	case wmEndSession:
@@ -430,9 +203,105 @@ func hostProc(hwnd, msg, wp, lp uintptr) uintptr {
 func trayAdd() {
 	nid = notifyIcon{}
 	nid.Size = uint32(unsafe.Sizeof(nid))
-	nid.HWnd, nid.ID, nid.Flags, nid.CallbackMsg, nid.Icon = hostHwnd, 1, 1|2|4, wmTray, hIcon
-	copy(nid.Tip[:], syscall.StringToUTF16("Sharkoxy"))
+	nid.HWnd, nid.ID, nid.Flags, nid.CallbackMsg = hostHwnd, 1, 1|2|4, wmTray
+	trayShown = trayState()
+	traySet(trayShown)
 	pShellNotifyIcon.Call(0, uintptr(unsafe.Pointer(&nid))) // NIM_ADD
+	pSetTimer.Call(hostHwnd, trayTimer, 1000, 0)
+}
+
+const trayTimer = 7 // WM_TIMER id on the host window: refresh the tray icon state
+
+var (
+	trayShown string                 // state the tray icon shows now
+	trayIcons = map[string]uintptr{} // state -> HICON, loaded once at the tray size
+)
+
+// trayState maps the app state to one of the four tray icons. It never waits for the app lock:
+// if the app is busy right now, the icon keeps its current state until the next tick.
+func trayState() string {
+	a := shellApp
+	if a == nil || !a.mu.TryLock() {
+		if trayShown == "" {
+			return "off"
+		}
+		return trayShown
+	}
+	defer a.mu.Unlock()
+	switch {
+	case a.busy == "connecting" || a.busy == "reconnecting":
+		return "connecting"
+	case a.running:
+		return "connected"
+	case a.err != "":
+		return "error"
+	}
+	return "off"
+}
+
+// traySet puts the icon and tooltip for state into nid.
+func traySet(state string) {
+	h, ok := trayIcons[state]
+	if !ok {
+		data := map[string][]byte{"off": trayOffICO, "connecting": trayConnectingICO, "connected": trayConnectedICO, "error": trayErrorICO}[state]
+		size, _, _ := pGetSystemMetrics.Call(49) // SM_CXSMICON: the tray size at the system DPI
+		h = iconFromICO(data, int(size))
+		if h == 0 {
+			h = hIcon
+		}
+		trayIcons[state] = h
+	}
+	nid.Icon = h
+	lang := "en"
+	if shellApp != nil && shellApp.mu.TryLock() {
+		lang = effLang(shellApp.set.Lang)
+		shellApp.mu.Unlock()
+	}
+	nid.Tip = [128]uint16{}
+	copy(nid.Tip[:len(nid.Tip)-1], syscall.StringToUTF16(tr(lang, "tray.state."+state)))
+}
+
+// trayRefresh runs every second on the tray thread and swaps the icon when the state changes.
+func trayRefresh() {
+	s := trayState()
+	if s == trayShown || hostHwnd == 0 {
+		return
+	}
+	trayShown = s
+	traySet(s)
+	nid.Flags = 2 | 4                                       // NIF_ICON | NIF_TIP
+	pShellNotifyIcon.Call(1, uintptr(unsafe.Pointer(&nid))) // NIM_MODIFY
+	nid.Flags = 1 | 2 | 4
+}
+
+// iconFromICO makes an HICON from the image in an .ico file closest to size (the smallest that is at
+// least size, else the largest). Our icons store PNG images, which Windows accepts here.
+func iconFromICO(ico []byte, size int) uintptr {
+	if len(ico) < 6 || size <= 0 {
+		return 0
+	}
+	n := int(ico[4]) | int(ico[5])<<8
+	best, bestW := -1, 0
+	for i := 0; i < n && 6+16*i+16 <= len(ico); i++ {
+		w := int(ico[6+16*i])
+		if w == 0 {
+			w = 256
+		}
+		if best < 0 || (w >= size && (bestW < size || w < bestW)) || (bestW < size && w > bestW) {
+			best, bestW = i, w
+		}
+	}
+	if best < 0 {
+		return 0
+	}
+	e := ico[6+16*best:]
+	ln := int(uint32(e[8]) | uint32(e[9])<<8 | uint32(e[10])<<16 | uint32(e[11])<<24)
+	off := int(uint32(e[12]) | uint32(e[13])<<8 | uint32(e[14])<<16 | uint32(e[15])<<24)
+	if off < 0 || ln <= 0 || off+ln > len(ico) {
+		return 0
+	}
+	h, _, _ := pCreateIconFromRes.Call(uintptr(unsafe.Pointer(&ico[off])), uintptr(ln), 1, 0x00030000, uintptr(size), uintptr(size), 0)
+	return h
 }
 
 func trayRemove() { pShellNotifyIcon.Call(2, uintptr(unsafe.Pointer(&nid))) }
@@ -493,91 +362,10 @@ func trayMenu(hwnd uintptr) {
 func trayToggle(running bool) {
 	a := shellApp
 	if running {
-		a.mu.Lock()
-		a.restart = 99
-		a.mu.Unlock()
-		a.disconnect()
+		a.stopConnect()
 		return
 	}
-	if a.begin("connecting") != nil {
-		return
-	}
-	defer a.end()
-	a.mu.Lock()
-	a.restart = 0
-	a.mu.Unlock()
-	if err := a.connect(); err != nil {
-		a.disconnect()
-		a.setErr(err)
-	}
-}
-
-// ---- entry point -----------------------------------------------------------------------
-
-// runShell blocks running the window/tray message loop. It returns false only if the
-// shell could not be created at all (the caller then falls back to a browser window).
-func runShell(url string, app *App, showNow bool) bool {
-	runtime.LockOSThread()
-	shellApp, shellURL = app, url
-	pSetDpiAwareness.Call(^uintptr(3)) // per-monitor v2 (-4); harmless if unsupported
-	if pGetDpiForSystem.Find() == nil {
-		if d, _, _ := pGetDpiForSystem.Call(); d >= 96 {
-			dpiScale = float64(d) / 96
-		}
-	}
-	pCoInitializeEx.Call(0, 2) // apartment threaded, required by WebView2
-	initHandlers()
-	hInstance, _, _ = pGetModuleHandle.Call(0)
-
-	icoPath := filepath.Join(dataDir, "app.ico")
-	_ = os.WriteFile(icoPath, iconICO, 0o644)
-	hIcon, _, _ = pLoadImage.Call(0, up(u16(icoPath)), 1, 0, 0, 0x10|0x40) // IMAGE_ICON, LR_LOADFROMFILE|LR_DEFAULTSIZE
-	if hIcon == 0 {
-		hIcon, _, _ = pLoadImage.Call(0, 32512, 1, 0, 0, 0x8000) // stock application icon
-	}
-	cursor, _, _ := pLoadCursor.Call(0, 32512)      // IDC_ARROW
-	brush, _, _ := pCreateSolidBrush.Call(0x1F0A0C) // BGR of #0c0a1f, so there is no white flash
-
-	reg := func(name string, proc uintptr, bg uintptr) bool {
-		wc := wndClassEx{Instance: hInstance, Icon: hIcon, IconSm: hIcon, Cursor: cursor, Background: bg, WndProc: proc, ClassName: u16(name)}
-		wc.Size = uint32(unsafe.Sizeof(wc))
-		r, _, err := pRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc)))
-		if r == 0 {
-			log.Println("shell: RegisterClass", name, err)
-		}
-		return r != 0
-	}
-	if !reg("SharkoxyMain", syscall.NewCallback(mainProc), brush) || !reg("SharkoxyHost", syscall.NewCallback(hostProc), 0) {
-		return false
-	}
-	h, _, err := pCreateWindowEx.Call(0, up(u16("SharkoxyHost")), up(u16("Sharkoxy")), 0, 0, 0, 0, 0, 0, 0, hInstance, 0)
-	if h == 0 {
-		log.Println("shell: host window:", err)
-		return false
-	}
-	hostHwnd = h
-	taskbarMsg, _, _ = pRegisterWinMsg.Call(up(u16("TaskbarCreated")))
-	trayAdd()
-	quitHook = trayRemove
-	themeHook = func() {
-		if mainHwnd != 0 {
-			themeTitleBar(mainHwnd)
-		}
-	}
-	showHook = func() bool { pPostMessage.Call(hostHwnd, wmShow, 0, 0); return true }
-	if showNow {
-		showMain()
-	}
-	var m winMsg
-	for {
-		r, _, _ := pGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
-		if int32(r) <= 0 {
-			break
-		}
-		pTranslateMessage.Call(uintptr(unsafe.Pointer(&m)))
-		pDispatchMessage.Call(uintptr(unsafe.Pointer(&m)))
-	}
-	return true
+	_ = a.startConnect()
 }
 
 // windowsDark reports whether Windows apps are set to dark mode.
@@ -633,6 +421,34 @@ func themeTitleBar(hwnd uintptr) {
 	set(35, 0x1F0A0C) // DWMWA_CAPTION_COLOR   #0c0a1f
 	set(36, 0xE8F1FF) // DWMWA_TEXT_COLOR      #fff1e8
 	set(34, 0x532B1D) // DWMWA_BORDER_COLOR    #1d2b53
+}
+
+func showMain() {
+	if showMainFn != nil {
+		showMainFn()
+	}
+}
+
+func useClassicUI() bool {
+	if classicUI {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(envAny("SHARKOXY_CLASSIC_UI"))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
+// runShell starts the default Wails window, or the classic 1.x WebView2 window when requested by
+// -classic-ui or SHARKOXY_CLASSIC_UI=1. It returns false only if the window could not be created.
+func runShell(url string, app *App, showNow bool) bool {
+	if useClassicUI() {
+		showMainFn = showLegacyMain
+		return runLegacyShell(url, app, showNow)
+	}
+	showMainFn = showWailsMain
+	return runWailsShell(url, app, showNow)
 }
 
 // effLang turns the saved language setting ("", "auto", "en", "zh", "ru") into en, zh or ru.

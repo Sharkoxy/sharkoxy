@@ -7,6 +7,15 @@ type whatsNew struct {
 
 // changelog is shown once, in a popup, the first time a new version starts.
 var changelog = map[string][]string{
+	"2.0.0": {
+		"New window with a world map, server list beside it, customizable widgets, and new themes (Washi, Zen, Neon Tokyo, Vigilante)",
+		"Faster connect: median 24.9 s to 2.0 s (run 1) and 24.7 s to 1.5 s (run 2) in isolated side-by-side tests (first request 25.1 s to 2.5 s; connects on the last working server first)",
+		"Calmer server switching: waits for a lasting gain instead of jumping back and forth (0 switches vs 5 in the run 2 test), with a speed safety net if the current server is very slow twice in a row",
+		"Fixed: false wake-from-sleep detection that repeatedly dropped connections (now on its own 5-second heartbeat, at most once per 2 minutes)",
+		"New options: Animations switch for older PCs, block traffic while reconnecting (off by default), and Tor mode (off by default, routes through Tor over your server)",
+		"Stability: settings survive a damaged file, subscription updates that only rename servers keep your connection, Cancel works while connecting, and your chosen server is remembered",
+		"The classic 1.x window stays available as a fallback for this release: run with -classic-ui or set SHARKOXY_CLASSIC_UI=1",
+	},
 	"1.9.1": {
 		"New: Russian and Chinese languages (Settings > Language), also in the tray menu and installer",
 		"New: first start asks for your language and short terms of use",

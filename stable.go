@@ -15,7 +15,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"sort"
 	"sync"
 	"time"
 )
@@ -55,6 +54,11 @@ func (a *App) setNet(down bool) {
 	a.mu.Lock()
 	if a.netDown != down {
 		log.Printf("network %s", map[bool]string{true: "is down", false: "is back"}[down])
+		if down {
+			a.noteLocked("warn", "No internet", "Your network is down. Sharkoxy will keep checking")
+		} else {
+			a.noteLocked("ok", "Internet is back", "")
+		}
 	}
 	a.netDown = down
 	a.mu.Unlock()
@@ -65,22 +69,29 @@ func (a *App) closeConnections() {
 }
 
 // measure times one node through the real proxy path. Zero/negative = failed.
-func (a *App) measure(id, testURL string) int {
+func (a *App) measure(id, testURL string) int { return a.measureT(id, testURL, 4500) }
+
+func (a *App) measureT(id, testURL string, timeoutMS int) int {
 	var r struct {
 		Delay int `json:"delay"`
 	}
-	err := a.apiCall("GET", "/proxies/"+url.PathEscape(id)+"/delay?url="+url.QueryEscape(testURL)+"&timeout=4500", nil, 7*time.Second, &r)
+	q := "/proxies/" + url.PathEscape(id) + "/delay?url=" + url.QueryEscape(testURL) + "&timeout=" + itoa(timeoutMS)
+	err := a.apiCall("GET", q, nil, time.Duration(timeoutMS)*time.Millisecond+2500*time.Millisecond, &r)
 	if err != nil || r.Delay <= 0 {
+		if err != nil {
+			a.noteDelayErr(id, err)
+		}
 		return -1
 	}
 	return r.Delay
 }
 
-// measureMany times the given nodes once, 12 at a time.
+// measureMany times the given nodes once, 8 at a time (never hundreds at once: that skews the numbers
+// and competes with the person's own traffic).
 func (a *App) measureMany(ids []string, testURL string) []int {
 	got := make([]int, len(ids))
 	var wg sync.WaitGroup
-	sem := make(chan struct{}, 12)
+	sem := make(chan struct{}, 8)
 	for i, id := range ids {
 		wg.Add(1)
 		go func(i int, id string) {
@@ -92,6 +103,26 @@ func (a *App) measureMany(ids []string, testURL string) []int {
 	}
 	wg.Wait()
 	return got
+}
+
+// noteSample feeds one successful latency sample into the server's record.
+func (a *App) noteSample(id string, ms int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if s := a.statLocked(id); s != nil {
+		s.addLat(ms, time.Now())
+		a.delays[id] = int(s.Lat + 0.5)
+	}
+}
+
+// noteFail marks a server as not answering for now.
+func (a *App) noteFail(id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if s := a.statLocked(id); s != nil {
+		s.addFail()
+	}
+	a.delays[id] = -1
 }
 
 func (a *App) allIDs() []string {
@@ -106,28 +137,10 @@ func (a *App) allIDs() []string {
 	return ids
 }
 
-// lightIDs: the active server, the 8 fastest known ones and a few never-tested ones.
+// lightIDs: the active server, the 8 best known ones and a few never-tested ones.
 func (a *App) lightIDs() []string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	type kv struct {
-		id string
-		d  int
-	}
-	var good []kv
-	var fresh []string
-	for _, n := range a.nodes {
-		if !a.inCfg[n.ID] {
-			continue
-		}
-		switch d := a.delays[n.ID]; {
-		case d > 0:
-			good = append(good, kv{n.ID, d})
-		case d == 0:
-			fresh = append(fresh, n.ID)
-		}
-	}
-	sort.Slice(good, func(i, j int) bool { return good[i].d < good[j].d })
 	seen := map[string]bool{}
 	var ids []string
 	add := func(id string) {
@@ -137,19 +150,27 @@ func (a *App) lightIDs() []string {
 		}
 	}
 	add(a.active)
-	for i := 0; i < len(good) && i < 8; i++ {
-		add(good[i].id)
+	for i, r := range a.rankedLocked(time.Now()) {
+		if i >= 8 {
+			break
+		}
+		add(r.id)
 	}
-	for i := 0; i < len(fresh) && i < 4; i++ {
-		add(fresh[i])
+	fresh := 0
+	for _, n := range a.nodes {
+		if _, tested := a.delays[n.ID]; !tested && fresh < 4 {
+			add(n.ID)
+			fresh++
+		}
 	}
 	return ids
 }
 
-// runTest times ids over several passes and keeps each node's lowest sample (the warm figure, not a
-// cold start). After every pass the selector is moved to the fastest working node.
+// runTest times ids over several passes; every answer is a sample for the server's smoothed record.
+// A server that failed every pass while others answered is out for now. The selector is re-evaluated
+// after every pass.
 func (a *App) runTest(ids []string, passes int, testURL string) bool {
-	best := map[string]int{}
+	answered := map[string]bool{}
 	anyEver := false
 	for pass := 0; pass < passes; pass++ {
 		got := a.measureMany(ids, testURL)
@@ -157,33 +178,36 @@ func (a *App) runTest(ids []string, passes int, testURL string) bool {
 		for i, id := range ids {
 			if got[i] > 0 {
 				ok = true
-				if b, has := best[id]; !has || got[i] < b {
-					best[id] = got[i]
-				}
+				answered[id] = true
+				a.noteSample(id, got[i])
 			}
 		}
 		anyEver = anyEver || ok
 		a.mu.Lock()
-		if !a.running {
-			a.mu.Unlock()
+		running := a.running
+		a.mu.Unlock()
+		if !running {
 			return anyEver
 		}
-		for _, id := range ids {
-			if b, has := best[id]; has {
-				a.delays[id] = b
-			} else if ok { // others answered, so the network is fine: this one is dead (for now)
-				a.delays[id] = -1
-			}
-		}
-		a.mu.Unlock()
-		if ok {
+		if ok && pass < passes-1 {
 			a.pickBest()
 		}
+	}
+	if anyEver { // others answered, so the network is fine: the silent ones are dead (for now)
+		for _, id := range ids {
+			if !answered[id] {
+				a.noteFail(id)
+			}
+		}
+		a.mu.Lock()
+		a.saveStatsLocked()
+		a.mu.Unlock()
+		a.pickBest()
 	}
 	return anyEver
 }
 
-// testAll re-tests servers. full = every server (3 passes); otherwise only the likely candidates (2 passes).
+// testAll re-tests servers. full = every server; otherwise only the likely candidates. 2 passes each.
 func (a *App) testAll(full bool) {
 	a.mu.Lock()
 	if !a.running || a.testing {
@@ -200,13 +224,12 @@ func (a *App) testAll(full bool) {
 		a.refresh()
 	}()
 
-	passes := 2
 	ids := a.lightIDs()
 	if full || len(ids) == 0 {
-		ids, passes = a.allIDs(), 3
+		ids = a.allIDs()
 	}
 	for attempt := 0; attempt < 3; attempt++ {
-		if a.runTest(ids, passes, testURL) {
+		if a.runTest(ids, 2, testURL) {
 			a.setNet(false)
 			return
 		}
@@ -223,15 +246,16 @@ func (a *App) testAll(full bool) {
 		a.setNet(false)
 		time.Sleep(3 * time.Second)
 	}
-	a.mu.Lock()
 	for _, id := range ids {
-		a.delays[id] = -1
+		a.noteFail(id)
 	}
-	a.mu.Unlock()
 }
 
 // switchTo moves traffic to a node. killOld also closes connections that were riding the dead node.
-func (a *App) switchTo(id string, killOld bool) error {
+func (a *App) switchTo(id string, killOld bool) error { return a.switchWhy(id, killOld, "") }
+
+// switchWhy is switchTo with the plain-language reason shown in Activity ("" = the default reason).
+func (a *App) switchWhy(id string, killOld bool, why string) error {
 	if err := a.apiCall("PUT", "/proxies/proxy", map[string]string{"name": id}, 5*time.Second, nil); err != nil {
 		return err
 	}
@@ -239,20 +263,40 @@ func (a *App) switchTo(id string, killOld bool) error {
 	prev := a.active
 	a.active = id
 	a.lastSwitch = time.Now()
+	if prev != id {
+		a.exitIP = exitView{}
+	}
+	for _, n := range a.nodes {
+		if n.ID == id {
+			a.sf.LastGood = n.Key
+		}
+	}
+	a.saveStatsLocked()
 	if prev != "" && prev != id {
 		a.swSeq++
 		a.swInfo = &switchView{Seq: a.swSeq, From: a.nameOf(prev), To: a.nameOf(id), MS: a.delays[id], Dead: killOld}
+		reason := "A faster server was found"
+		if killOld {
+			reason = "The old server stopped answering"
+		}
+		if why != "" {
+			reason = why
+		}
+		a.noteLocked("switch", "Switched to "+a.nameOf(id), reason)
 	}
 	a.mu.Unlock()
 	if killOld {
 		a.closeConnections()
 	}
+	if prev != "" && prev != id {
+		go a.lookupExit()
+	}
 	return nil
 }
 
-// pickBest moves the selector to the fastest working node unless the user pinned one.
-// It only moves when it is worth it: the current server is dead, or a candidate is clearly faster
-// (by 30 ms and 25 %) and the last move was over 45 s ago. Every candidate is re-verified first.
+// pickBest moves the selector to the best working server unless the user pinned one. A dead current
+// server is replaced at once; a working one only for a clear, measured and lasting gain (see score.go).
+// Every candidate is re-verified through the server itself before traffic moves.
 func (a *App) pickBest() {
 	a.switchMu.Lock()
 	defer a.switchMu.Unlock()
@@ -261,89 +305,196 @@ func (a *App) pickBest() {
 		a.mu.Unlock()
 		return
 	}
-	type kv struct {
-		id string
-		d  int
-	}
-	var cands []kv
-	for _, n := range a.nodes {
-		if d := a.delays[n.ID]; d > 0 && a.inCfg[n.ID] {
-			cands = append(cands, kv{n.ID, d})
-		}
-	}
-	sort.Slice(cands, func(i, j int) bool { return cands[i].d < cands[j].d })
+	now := time.Now()
 	cur := a.active
-	curD := a.delays[cur]
-	since := time.Since(a.lastSwitch)
-	if time.Since(a.startedAt) < 2*time.Minute {
-		since = time.Hour // right after connecting, settle on the true fastest quickly
+	curAlive := cur != "" && a.delays[cur] > 0
+	killOld := cur != "" && a.delays[cur] < 0
+	ranked := a.rankedLocked(now)
+	try := a.hyst.decide(now, cur, curAlive, ranked)
+	why := ""
+	if len(try) == 0 && curAlive {
+		if to := a.hyst.rescue(now, cur, ranked); to != "" {
+			try = []string{to}
+			why = fmt.Sprintf("%s downloaded at only %.1f Mbit/s in two speed tests in a row, so Sharkoxy moved to %s, which tested at %.1f Mbit/s with a good ping",
+				a.nameOf(cur), a.statLocked(cur).Mbps, a.nameOf(to), a.statLocked(to).Mbps)
+		}
 	}
 	testURL := a.set.TestURL
 	a.mu.Unlock()
 
-	curDead := cur == "" || curD <= 0
-	for i, c := range cands {
-		if i >= 3 {
-			return
-		}
-		if c.id == cur {
-			return // already on the best
-		}
-		if !curDead {
-			margin := curD / 4
-			if margin < 30 {
-				margin = 30
-			}
-			if c.d > curD-margin || since < 45*time.Second {
-				return
-			}
-		}
-		if a.measure(c.id, testURL) <= 0 { // looked fast earlier; confirm before moving traffic
-			a.mu.Lock()
-			a.delays[c.id] = -1
-			a.mu.Unlock()
+	for _, id := range try {
+		ms := a.measure(id, testURL)
+		if ms <= 0 { // looked good earlier; confirm before moving traffic
+			a.noteFail(id)
 			continue
 		}
-		if err := a.switchTo(c.id, curDead && curD < 0); err == nil {
-			log.Printf("switched to %s (%d ms), previous %q was %d", c.id, c.d, cur, curD)
+		a.noteSample(id, ms)
+		if err := a.switchWhy(id, killOld, why); err == nil {
+			a.mu.Lock()
+			if why != "" {
+				a.hyst.rescued(now, cur)
+			} else if curAlive {
+				a.hyst.lastOpt, a.hyst.betterID = now, ""
+			}
+			a.mu.Unlock()
+			log.Printf("switched to %s (%d ms), previous %q (alive %v)", id, ms, cur, curAlive)
 		}
 		return
 	}
 }
 
+// knownBestLocked: up to n servers ranked by what earlier sessions measured, excluding skip (a.mu held).
+func (a *App) knownBestLocked(n int, skip string) []string {
+	var ids []string
+	var stats []*nodeStat
+	for _, nd := range a.nodes {
+		if s := a.sf.Stats[nd.Key]; s != nil && s.N > 0 && nd.ID != skip && a.inCfg[nd.ID] {
+			c := *s
+			c.Fails = 0 // an old session's failure is not today's
+			ids, stats = append(ids, nd.ID), append(stats, &c)
+		}
+	}
+	var out []string
+	for _, r := range rank(ids, stats, time.Now()) {
+		if len(out) == n {
+			break
+		}
+		out = append(out, r.id)
+	}
+	return out
+}
+
+// race checks ids at the same time and returns the first that answers (late answers are still recorded).
+func (a *App) race(ids []string, testURL string, timeoutMS int) string {
+	type res struct {
+		id string
+		ms int
+	}
+	ch := make(chan res, len(ids))
+	for _, id := range ids {
+		go func(id string) { ch <- res{id, a.measureT(id, testURL, timeoutMS)} }(id)
+	}
+	for i := range ids {
+		r := <-ch
+		if r.ms > 0 {
+			a.noteSample(r.id, r.ms)
+			go func(rest int) {
+				for ; rest > 0; rest-- {
+					if r := <-ch; r.ms > 0 {
+						a.noteSample(r.id, r.ms)
+					}
+				}
+			}(len(ids) - i - 1)
+			return r.id
+		}
+	}
+	return ""
+}
+
+// firstAnswers tests ids 8 at a time and returns as soon as k servers have answered (or all were tried);
+// no new tests start after that, the rest are covered by the background test. Samples are recorded.
+func (a *App) firstAnswers(ids []string, testURL string, k int) int {
+	if len(ids) == 0 {
+		return 0
+	}
+	var mu sync.Mutex
+	ok, left := 0, len(ids)
+	done := make(chan struct{})
+	var once sync.Once
+	go func() {
+		sem := make(chan struct{}, 8)
+		for _, id := range ids {
+			select {
+			case <-done:
+				return
+			case sem <- struct{}{}:
+			}
+			go func(id string) {
+				defer func() { <-sem }()
+				ms := a.measure(id, testURL)
+				if ms > 0 {
+					a.noteSample(id, ms)
+				}
+				mu.Lock()
+				left--
+				if ms > 0 {
+					ok++
+				}
+				reached := ok >= k || left == 0
+				mu.Unlock()
+				if reached {
+					once.Do(func() { close(done) })
+				}
+			}(id)
+		}
+	}()
+	<-done
+	mu.Lock()
+	defer mu.Unlock()
+	return ok
+}
+
 // initialSelect runs at connect: it must end with a server that carries traffic, or an error.
+// Fast path: the server that worked last time (one ~0.5 s check), then the best servers we know about,
+// raced. Only when neither works is every server tested first. The full test runs afterwards, in the
+// background (refine).
 func (a *App) initialSelect() error {
 	a.mu.Lock()
 	a.testing = true
 	testURL := a.set.TestURL
+	first := a.userPin
+	if first == "" {
+		first = a.idOfKeyLocked(a.sf.LastGood)
+	}
+	known := a.knownBestLocked(8, first)
 	a.mu.Unlock()
 	defer func() {
 		a.mu.Lock()
 		a.testing = false
 		a.mu.Unlock()
 	}()
+	use := func(id string) error {
+		if err := a.switchTo(id, false); err != nil {
+			return err
+		}
+		a.setNet(false)
+		a.refresh()
+		return nil
+	}
+
+	if first != "" {
+		if ms := a.measureT(first, testURL, 2500); ms > 0 {
+			a.noteSample(first, ms)
+			return use(first)
+		}
+		a.noteFail(first)
+		a.mu.Lock()
+		if a.userPin == first && a.restart != 99 {
+			a.userPin = "" // the pinned server does not answer: automatic (the choice stays for next time)
+			a.noteLocked("warn", "Your chosen server is not answering", "Sharkoxy picked another one")
+		}
+		a.mu.Unlock()
+	}
+	if a.cancelled() {
+		return errCancelled
+	}
+	if id := a.race(known, testURL, 3000); id != "" {
+		return use(id)
+	}
+
 	ids := a.allIDs()
 	okCount := 0
 	for attempt := 0; attempt < 3 && okCount == 0; attempt++ {
 		if attempt > 0 {
 			time.Sleep(3 * time.Second)
 		}
-		got := a.measureMany(ids, testURL)
-		a.mu.Lock()
-		for i, id := range ids {
-			if got[i] > 0 {
-				okCount++
-				a.delays[id] = got[i]
-			}
+		if a.cancelled() {
+			return errCancelled
 		}
-		if okCount > 0 {
-			for i, id := range ids {
-				if got[i] <= 0 {
-					a.delays[id] = -1
-				}
-			}
-		}
-		a.mu.Unlock()
+		okCount = a.firstAnswers(ids, testURL, 3)
+	}
+	if a.cancelled() {
+		return errCancelled
 	}
 	if okCount == 0 {
 		if !netUp() {
@@ -353,25 +504,34 @@ func (a *App) initialSelect() error {
 		return fmt.Errorf("none of the %d servers answered. Update the subscription or check that it is still valid", len(ids))
 	}
 	a.setNet(false)
+	a.pickBest() // nothing active yet, so this takes the best and verifies it
 	a.refresh()
-	// pickBest re-verifies its choice through the node itself (a full request to the test URL) before
-	// switching, so a server that "answers" but carries nothing is skipped. Then one request through
-	// our own local port, which also gives the live-latency number.
-	a.pickBest()
-	a.refresh()
-	if !a.realProbe() {
-		log.Println("note: the local proxy port did not answer the first request; continuing")
+	a.mu.Lock()
+	active := a.active
+	a.mu.Unlock()
+	if active == "" {
+		return errors.New("no server could be verified. Sharkoxy will keep trying")
 	}
 	return nil
 }
 
+// refine runs after connecting: a real request through our own port, the full test, then speed tests.
+func (a *App) refine() {
+	if !a.realProbe(7 * time.Second) {
+		log.Println("note: the local proxy port did not answer the first request; continuing")
+	}
+	go a.lookupExit()
+	a.testAll(true)
+	a.probeThroughput(4)
+}
+
 // realProbe fetches the test URL through the local proxy port: the whole path the apps will use.
-func (a *App) realProbe() bool {
+func (a *App) realProbe(max time.Duration) bool {
 	a.mu.Lock()
 	port, testURL := a.mixed, a.set.TestURL
 	a.mu.Unlock()
 	t0 := time.Now()
-	resp, err := proxyClient(port, 7*time.Second).Get(testURL)
+	resp, err := proxyClient(port, max).Get(testURL)
 	if err != nil {
 		return false
 	}
@@ -384,32 +544,44 @@ func (a *App) realProbe() bool {
 
 // ---- health loop -------------------------------------------------------------------
 
-// healthLoop watches the live server. Two failed checks in a row (about 16 s) trigger a fail-over.
+// healthLoop watches the live server: one check every 8 s, and after a failed one a second look right away.
+// Two in a row mean fail-over; while a server test fills the line it takes three. (It used to stand still
+// during tests, so a server that died then was only noticed when the test ended, a minute or more later.)
 func (a *App) healthLoop() {
-	fails := 0
 	for range time.Tick(8 * time.Second) {
+		a.checkLive()
+	}
+}
+
+func (a *App) checkLive() {
+	a.mu.Lock()
+	watched := a.active
+	a.mu.Unlock()
+	for fails := 0; ; {
 		a.mu.Lock()
-		ok := a.running && a.busy == "" && !a.testing && a.active != ""
-		active, testURL := a.active, a.set.TestURL
+		ok := a.running && a.busy == "" && a.active != "" && a.active == watched
+		need := 2
+		if a.testing {
+			need = 3
+		}
+		testURL := a.set.TestURL
 		a.mu.Unlock()
 		if !ok {
-			fails = 0
-			continue
+			return
 		}
-		healthy := a.realProbe()
-		if !healthy && a.measure(active, testURL) > 0 {
-			healthy = true // the server answers; a one-off local hiccup
+		if a.realProbe(5*time.Second) || a.measureT(watched, testURL, 3000) > 0 { // second: the server answers, a local hiccup
+			return
 		}
-		if healthy {
-			fails = 0
-			continue
+		if fails++; fails >= need {
+			break
 		}
-		if fails++; fails < 2 {
-			continue
-		}
-		fails = 0
-		a.failover(active)
+		time.Sleep(time.Second)
 	}
+	if !netUp() { // the PC itself is offline: not the server's fault. The scheduler takes over (fastestLoop)
+		a.setNet(true)
+		return
+	}
+	a.failover(watched)
 }
 
 func (a *App) failover(dead string) {
@@ -418,6 +590,9 @@ func (a *App) failover(dead string) {
 		a.mu.Unlock()
 		return
 	}
+	if s := a.statLocked(dead); s != nil {
+		s.addFail()
+	}
 	a.delays[dead] = -1
 	if a.userPin == dead {
 		a.userPin = "" // a pinned server that died: back to automatic
@@ -425,6 +600,7 @@ func (a *App) failover(dead string) {
 	a.mu.Unlock()
 	log.Printf("server %s stopped answering, failing over", dead)
 	a.pickBest()
+
 	a.mu.Lock()
 	moved := a.active != dead
 	a.mu.Unlock()
@@ -451,12 +627,18 @@ func waitNet(max time.Duration) {
 // after sleep, and when the network comes back.
 func (a *App) fastestLoop() {
 	now := time.Now()
-	last, lastLight, lastFull, lastFresh, lastSys := now, now, now, now, now
+	lastLight, lastFull, lastFresh, lastSys := now, now, now, now
 	var badSince, lastRestart time.Time // no server verified although the PC has internet
-	for range time.Tick(10 * time.Second) {
+	tick := time.NewTicker(10 * time.Second)
+	defer tick.Stop()
+	for {
+		resumed := false
+		select {
+		case <-tick.C:
+		case <-a.wake: // wakeLoop saw the wall clock jump: the PC was asleep
+			resumed = true
+		}
 		now := time.Now()
-		resumed := now.Sub(last) > 40*time.Second // the tick stalled: the PC was asleep
-		last = now
 
 		a.mu.Lock()
 		ok := a.running && a.busy == ""
@@ -501,7 +683,10 @@ func (a *App) fastestLoop() {
 		}
 		if pinnedDead {
 			log.Println("pinned server stopped answering, back to auto")
-			_ = a.selectNode("auto")
+			a.mu.Lock()
+			a.userPin, a.pinned = "", false // the saved choice stays for the next connect
+			a.mu.Unlock()
+			a.pickBest()
 		}
 		if untested && now.Sub(lastFresh) >= 15*time.Second {
 			// Everything failed while the PC itself is online: the core may be stuck on an old network
@@ -528,6 +713,7 @@ func (a *App) fastestLoop() {
 			lastLight, lastFull = time.Now(), time.Now()
 		case now.Sub(lastFull) >= 10*time.Minute:
 			a.testAll(true)
+			a.probeThroughput(3)
 			lastLight, lastFull = time.Now(), time.Now()
 		case now.Sub(lastLight) >= every:
 			a.testAll(false)
@@ -568,7 +754,7 @@ func (a *App) recoverCore() {
 		}
 		time.Sleep(d)
 		a.mu.Lock()
-		gone := a.restart == 99 || a.running // user disconnected, or someone already reconnected
+		gone := a.restart == 99 || a.running || len(a.nodes) == 0 // user disconnected, or someone already reconnected
 		a.mu.Unlock()
 		if gone {
 			return
@@ -581,11 +767,15 @@ func (a *App) recoverCore() {
 		}
 		err := a.connect()
 		if err != nil {
-			a.disconnect()
+			a.mu.Lock()
+			keep := a.set.Block && a.restart != 99
+			a.mu.Unlock()
+			a.stop(keep)
 		}
 		a.end()
 		if err == nil {
 			log.Printf("core restarted after crash (attempt %d)", attempt+1)
+			a.note("ok", "Engine is back", "")
 			return
 		}
 		log.Println("core restart failed:", err)
@@ -613,11 +803,10 @@ func (a *App) restartCore(why string) {
 	if a.begin("reconnecting") != nil {
 		return
 	}
-	err := a.reconnect()
+	err := a.reconnectOrRecover()
 	a.end()
 	if err != nil {
 		log.Println("restart failed:", err)
-		go a.recoverCore()
 	}
 }
 

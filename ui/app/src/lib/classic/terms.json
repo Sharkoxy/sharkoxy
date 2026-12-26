@@ -1,0 +1,47 @@
+{
+  "en": {
+    "h": "WELCOME TO SHARKOXY",
+    "lang": "Language",
+    "intro": "Please read and agree to continue.",
+    "pts": [
+      "Sharkoxy is free, open-source software (GPL-3.0) provided “as is”, without any warranty.",
+      "Sharkoxy is only a tool. It does not provide servers or subscriptions: you bring your own from a provider you trust.",
+      "You are responsible for using it lawfully and in line with the laws of your country and the rules of your network and the services you use.",
+      "Privacy: there are no accounts, no analytics and nothing is sent to the developer. Your subscriptions, settings and logs stay on this PC. Sharkoxy contacts only your subscription provider and servers, GitHub (update checks and the engine download), ip-api.com (to place your servers on the map) and the sites in the connectivity panel when you press Check.",
+      "Never share your subscription link with anyone: it works like a password."
+    ],
+    "agree": "I have read and agree to these terms",
+    "ok": "Agree & continue",
+    "no": "Decline & quit"
+  },
+  "zh": {
+    "h": "欢迎使用 SHARKOXY",
+    "lang": "语言",
+    "intro": "请阅读并同意后继续。",
+    "pts": [
+      "Sharkoxy 是免费的开源软件（GPL-3.0），按“现状”提供，不附带任何担保。",
+      "Sharkoxy 只是一个工具，不提供服务器或订阅：请使用您信任的服务商提供的订阅。",
+      "您应依法使用本软件，遵守所在国家或地区的法律，以及所用网络和服务的规定，并对自己的使用行为负责。",
+      "隐私：没有账号、没有统计分析，也不会向开发者发送任何数据。您的订阅、设置和日志只保存在本机。Sharkoxy 仅会连接：您的订阅服务商和服务器、GitHub（检查更新和下载内核）、ip-api.com（用于在地图上显示服务器位置），以及您点击“检测”时连通性面板中的网站。",
+      "请勿与他人分享您的订阅链接：它相当于密码。"
+    ],
+    "agree": "我已阅读并同意以上条款",
+    "ok": "同意并继续",
+    "no": "拒绝并退出"
+  },
+  "ru": {
+    "h": "ДОБРО ПОЖАЛОВАТЬ В SHARKOXY",
+    "lang": "Язык",
+    "intro": "Прочитайте и примите условия, чтобы продолжить.",
+    "pts": [
+      "Sharkoxy — бесплатное программное обеспечение с открытым кодом (GPL-3.0), предоставляемое «как есть», без каких-либо гарантий.",
+      "Sharkoxy — лишь инструмент. Он не предоставляет серверы или подписки: используйте подписку от поставщика, которому вы доверяете.",
+      "Вы сами отвечаете за законное использование программы в соответствии с законами вашей страны, правилами вашей сети и используемых сервисов.",
+      "Конфиденциальность: нет учётных записей, нет аналитики, разработчику ничего не отправляется. Подписки, настройки и журналы хранятся только на этом компьютере. Sharkoxy обращается лишь к вашему поставщику подписки и серверам, GitHub (проверка обновлений и загрузка ядра), ip-api.com (чтобы показать серверы на карте) и сайтам из панели проверки доступа, когда вы нажимаете «Проверить».",
+      "Никому не передавайте ссылку на подписку: она работает как пароль."
+    ],
+    "agree": "Я прочитал(а) и принимаю эти условия",
+    "ok": "Принять и продолжить",
+    "no": "Отказаться и выйти"
+  }
+}

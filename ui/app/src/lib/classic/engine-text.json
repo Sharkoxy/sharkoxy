@@ -1,0 +1,498 @@
+{
+  "exact": {
+    "zh": {
+      "Connected": "已连接",
+      "Tor stopped": "Tor 已停止",
+      "Nothing goes out until you connect again": "在你重新连接之前不会有任何流量发出",
+      "Tor could not reach the Tor network in time": "Tor 未能及时接入 Tor 网络",
+      "Tor stopped while starting": "Tor 在启动时停止了",
+      "the Tor download did not match the expected checksum, so it was not installed": "下载的 Tor 校验值不符，因此没有安装",
+      "Disconnected": "已断开",
+      "The engine stopped": "引擎已停止",
+      "Sharkoxy is starting it again": "Sharkoxy 正在重新启动它",
+      "No internet": "没有网络",
+      "Your network is down. Sharkoxy will keep checking": "你的网络已断开，Sharkoxy 会持续检查",
+      "Internet is back": "网络已恢复",
+      "Engine is back": "引擎已恢复",
+      "Switched to": "已切换到",
+      "Close": "关闭",
+      "Copy": "复制",
+      "Share": "分享",
+      "New animations: the Sharkoxy mascot puts on a knight helmet with sword and shield when something goes wrong, plus little mascot scenes that show what Sharkoxy is doing": "新动画：出问题时吉祥物会戴上头盔、拿起剑和盾牌保护你，还有一些小场景展示 Sharkoxy 正在做什么",
+      "Something went wrong": "出了点问题",
+      "Fixed: clicking an empty spot could reload the window": "已修复：点击空白处可能导致窗口刷新",
+      "Auto": "自动",
+      "New: Russian and Chinese languages (Settings > Language), also in the tray menu and installer": "新增：俄语和中文界面（设置 > 语言），托盘菜单和安装程序也已支持",
+      "New: first start asks for your language and short terms of use": "新增：首次启动时会让你选择语言并同意简短的使用条款",
+      "The old server stopped answering": "原服务器已无响应",
+      "A faster server was found": "发现了更快的服务器",
+      "Check": "检测",
+      "blocked": "被屏蔽",
+      "Off": "关闭",
+      "Global": "全局",
+      "Smart": "智能",
+      "Servers": "服务器",
+      "No": "否",
+      "Cancel": "取消",
+      "Done": "完成",
+      "Download": "下载",
+      "Check for updates": "检查更新",
+      "Subscription": "订阅",
+      "Pasted links": "粘贴的链接",
+      "Profiles": "订阅",
+      "Remove": "删除",
+      "Clean & Soft": "清爽柔和",
+      "Midnight": "午夜",
+      "SETTINGS": "设置",
+      "Appearance": "外观",
+      "Language": "语言",
+      "Startup": "启动",
+      "Controller": "控制器",
+      "Secret": "密钥",
+      "GitHub mirror prefix": "GitHub 镜像前缀",
+      "Folder": "文件夹",
+      "New theme: Midnight - a minimal, terminal-style pure-black look (Settings > Appearance)": "新主题：午夜——极简终端风格的纯黑外观（设置 > 外观）",
+      "Clean & Soft is now the default look": "“清爽柔和”现在是默认外观",
+      "New: Check for updates button in Settings; updates are checked every 2 hours": "新增：设置中的“检查更新”按钮；每 2 小时自动检查一次更新",
+      "Fixed: text overlapping under the speed graph": "修复：速度图下方文字重叠",
+      "New: Russian and Chinese languages (Settings > Language)": "新增：俄语和中文界面（设置 > 语言）",
+      "Clash dashboards and apps work out of the box - no setting to turn on": "Clash 面板和应用开箱即用，无需在设置中开启",
+      "The shark animation now also plays when Sharkoxy connects automatically": "Sharkoxy 自动连接时也会播放鲨鱼动画",
+      "New animation: a pixel shark dashes to the new server when Sharkoxy switches for you": "新动画：Sharkoxy 自动切换服务器时，像素鲨鱼会冲向新服务器",
+      "Fixed: the app window could stop loading (\"can't reach this page\") after many hours of use": "修复：长时间使用后应用窗口可能无法加载（“无法访问此页面”）",
+      "Fixed: false \"no internet\" and disconnects in very long sessions; the connection now repairs itself": "修复：超长时间使用时出现的误报“无网络”和断线；连接现在会自我修复",
+      "New: this \"what's new\" note after every update": "新增：每次更新后显示这份“更新内容”",
+      "New: live speed graph, paste from clipboard, and add subscriptions from browser links": "新增：实时速度图、从剪贴板粘贴，以及通过浏览器链接添加订阅",
+      "that server is no longer in the list": "该服务器已不在列表中",
+      "New window with a world map, server list beside it, customizable widgets, and new themes (Washi, Zen, Neon Tokyo, Vigilante)": "全新窗口：世界地图与服务器列表并排显示、可自定义小组件，以及新主题（和纸、禅、霓虹东京、暗夜守护者）",
+      "Faster connect: median 24.9 s to 2.0 s (run 1) and 24.7 s to 1.5 s (run 2) in isolated side-by-side tests (first request 25.1 s to 2.5 s; connects on the last working server first)": "连接更快：隔离对照测试中，中位连接时间从 24.9 秒降至 2.0 秒（第 1 轮）、24.7 秒降至 1.5 秒（第 2 轮），首次请求从 25.1 秒降至 2.5 秒（优先连接上次可用服务器）",
+      "Calmer server switching: waits for a lasting gain instead of jumping back and forth (0 switches vs 5 in the run 2 test), with a speed safety net if the current server is very slow twice in a row": "切换服务器更稳定：只在优势持续时才切换，避免来回跳动（第 2 轮测试中切换 0 次，旧版为 5 次）；若当前服务器连续两次测速极慢，则启用速度保底自动切换",
+      "Fixed: false wake-from-sleep detection that repeatedly dropped connections (now on its own 5-second heartbeat, at most once per 2 minutes)": "修复：误判“从睡眠唤醒”导致反复断线的问题（现改用独立的 5 秒心跳检测，每 2 分钟最多触发一次）",
+      "New options: Animations switch for older PCs, block traffic while reconnecting (off by default), and Tor mode (off by default, routes through Tor over your server)": "新选项：适用于旧电脑的动画开关、重连时拦截流量（默认关闭）以及 Tor 模式（默认关闭，经由你的服务器连接 Tor）",
+      "Stability: settings survive a damaged file, subscription updates that only rename servers keep your connection, Cancel works while connecting, and your chosen server is remembered": "稳定性：设置文件损坏时仍可恢复、仅重命名服务器的订阅更新不会断开连接、连接时可取消、并记住你手动选择的服务器",
+      "The classic 1.x window stays available as a fallback for this release: run with -classic-ui or set SHARKOXY_CLASSIC_UI=1": "本版本仍保留经典 1.x 窗口作为备用：使用 -classic-ui 参数启动，或设置环境变量 SHARKOXY_CLASSIC_UI=1"
+    },
+    "ru": {
+      "Connected": "Подключено",
+      "Tor stopped": "Tor остановился",
+      "Nothing goes out until you connect again": "Пока вы не подключитесь снова, ничего не отправляется",
+      "Tor could not reach the Tor network in time": "Tor не успел подключиться к сети Tor",
+      "Tor stopped while starting": "Tor остановился при запуске",
+      "the Tor download did not match the expected checksum, so it was not installed": "Загруженный Tor не совпал с контрольной суммой, поэтому он не установлен",
+      "Disconnected": "Отключено",
+      "The engine stopped": "Движок остановился",
+      "Sharkoxy is starting it again": "Sharkoxy запускает его снова",
+      "No internet": "Нет интернета",
+      "Your network is down. Sharkoxy will keep checking": "Сеть недоступна. Sharkoxy продолжит проверку",
+      "Internet is back": "Интернет вернулся",
+      "Engine is back": "Движок снова работает",
+      "Switched to": "Переключено на",
+      "Close": "Закрыть",
+      "Copy": "Копировать",
+      "Share": "Поделиться",
+      "New animations: the Sharkoxy mascot puts on a knight helmet with sword and shield when something goes wrong, plus little mascot scenes that show what Sharkoxy is doing": "Новые анимации: когда что-то идёт не так, талисман надевает шлем, берёт меч и щит, а маленькие сценки показывают, что делает Sharkoxy",
+      "Something went wrong": "Что-то пошло не так",
+      "Fixed: clicking an empty spot could reload the window": "Исправлено: щелчок по пустому месту мог перезагружать окно",
+      "Auto": "Авто",
+      "New: Russian and Chinese languages (Settings > Language), also in the tray menu and installer": "Новое: русский и китайский языки (Настройки > Язык), в том числе в меню в трее и установщике",
+      "New: first start asks for your language and short terms of use": "Новое: при первом запуске предлагается выбрать язык и принять краткие условия использования",
+      "The old server stopped answering": "Прежний сервер перестал отвечать",
+      "A faster server was found": "Найден более быстрый сервер",
+      "Check": "Проверить",
+      "blocked": "заблокирован",
+      "Off": "Выкл.",
+      "Global": "Весь трафик",
+      "Smart": "Умный",
+      "Servers": "Серверы",
+      "No": "Нет",
+      "Cancel": "Отмена",
+      "Done": "Готово",
+      "Download": "Скачать",
+      "Check for updates": "Проверить обновления",
+      "Subscription": "Подписка",
+      "Pasted links": "Вставленные ссылки",
+      "Profiles": "Подписки",
+      "Remove": "Удалить",
+      "Clean & Soft": "Чисто и мягко",
+      "Midnight": "Полночь",
+      "SETTINGS": "НАСТРОЙКИ",
+      "Appearance": "Оформление",
+      "Language": "Язык",
+      "Startup": "Запуск",
+      "Controller": "Контроллер",
+      "Secret": "Секрет",
+      "GitHub mirror prefix": "Префикс зеркала GitHub",
+      "Folder": "Папка",
+      "New theme: Midnight - a minimal, terminal-style pure-black look (Settings > Appearance)": "Новая тема «Полночь» — минималистичный чисто чёрный вид в стиле терминала (Настройки > Оформление)",
+      "Clean & Soft is now the default look": "«Чисто и мягко» теперь оформление по умолчанию",
+      "New: Check for updates button in Settings; updates are checked every 2 hours": "Новое: кнопка «Проверить обновления» в настройках; обновления проверяются каждые 2 часа",
+      "Fixed: text overlapping under the speed graph": "Исправлено: наложение текста под графиком скорости",
+      "New: Russian and Chinese languages (Settings > Language)": "Новое: русский и китайский языки (Настройки > Язык)",
+      "Clash dashboards and apps work out of the box - no setting to turn on": "Панели и приложения Clash работают сразу — включать ничего не нужно",
+      "The shark animation now also plays when Sharkoxy connects automatically": "Анимация акулы теперь показывается и при автоматическом подключении",
+      "New animation: a pixel shark dashes to the new server when Sharkoxy switches for you": "Новая анимация: пиксельная акула бросается к новому серверу, когда Sharkoxy переключает его за вас",
+      "Fixed: the app window could stop loading (\"can't reach this page\") after many hours of use": "Исправлено: окно приложения могло перестать загружаться («не удаётся получить доступ к странице») после многих часов работы",
+      "Fixed: false \"no internet\" and disconnects in very long sessions; the connection now repairs itself": "Исправлено: ложные «нет интернета» и разрывы при очень долгой работе; соединение теперь восстанавливается само",
+      "New: this \"what's new\" note after every update": "Новое: это окно «Что нового» после каждого обновления",
+      "New: live speed graph, paste from clipboard, and add subscriptions from browser links": "Новое: график скорости в реальном времени, вставка из буфера и добавление подписок по ссылкам из браузера",
+      "that server is no longer in the list": "Этого сервера больше нет в списке",
+      "New window with a world map, server list beside it, customizable widgets, and new themes (Washi, Zen, Neon Tokyo, Vigilante)": "Новое окно: карта мира рядом со списком серверов, настраиваемые виджеты и новые темы (Васи, Дзен, Неоновый Токио, Мститель)",
+      "Faster connect: median 24.9 s to 2.0 s (run 1) and 24.7 s to 1.5 s (run 2) in isolated side-by-side tests (first request 25.1 s to 2.5 s; connects on the last working server first)": "Быстрое подключение: в изолированных сравнительных тестах медиана снизилась с 24,9 с до 2,0 с (прогон 1) и с 24,7 с до 1,5 с (прогон 2), первый запрос — с 25,1 с до 2,5 с (сначала пробуется последний рабочий сервер)",
+      "Calmer server switching: waits for a lasting gain instead of jumping back and forth (0 switches vs 5 in the run 2 test), with a speed safety net if the current server is very slow twice in a row": "Более спокойное переключение серверов: переход только при устойчивом выигрыше (0 переключений против 5 во 2-м прогоне), плюс страховка по скорости, если текущий сервер дважды подряд оказывается очень медленным",
+      "Fixed: false wake-from-sleep detection that repeatedly dropped connections (now on its own 5-second heartbeat, at most once per 2 minutes)": "Исправлено: ложное определение выхода из сна, которое постоянно рвало соединения (теперь отдельный 5-секундный пульс, не чаще раза в 2 минуты)",
+      "New options: Animations switch for older PCs, block traffic while reconnecting (off by default), and Tor mode (off by default, routes through Tor over your server)": "Новые опции: переключатель анимаций для старых ПК, блокировка трафика при переподключении (по умолчанию выкл.) и режим Tor (по умолчанию выкл., через ваш сервер)",
+      "Stability: settings survive a damaged file, subscription updates that only rename servers keep your connection, Cancel works while connecting, and your chosen server is remembered": "Стабильность: настройки переживают повреждение файла, обновление подписки с переименованием серверов не рвёт соединение, работает кнопка отмены при подключении и запоминается выбранный сервер",
+      "The classic 1.x window stays available as a fallback for this release: run with -classic-ui or set SHARKOXY_CLASSIC_UI=1": "Классическое окно 1.x оставлено как запасной вариант для этого выпуска: запустите с флагом -classic-ui или задайте SHARKOXY_CLASSIC_UI=1"
+    }
+  },
+  "patterns": {
+    "zh": [
+      [
+        "^PING (\\d+)ms$",
+        "延迟 $1ms"
+      ],
+      [
+        "^last real request: (\\d+) ms$",
+        "最近一次实际请求：$1 ms"
+      ],
+      [
+        "^last (\\d+)s$",
+        "最近 $1 秒"
+      ],
+      [
+        "^avg ping (\\d+) ms$",
+        "平均延迟 $1 ms"
+      ],
+      [
+        "^peak (.+)$",
+        "峰值 $1"
+      ],
+      [
+        "^(\\d+) servers? · best (\\d+) ms$",
+        "$1 个服务器 · 最快 $2 ms"
+      ],
+      [
+        "^(\\d+) servers? · unreachable$",
+        "$1 个服务器 · 无法连接"
+      ],
+      [
+        "^(\\d+) servers? · (.+)$",
+        "$1 个服务器 · $2"
+      ],
+      [
+        "^(\\d+) servers?$",
+        "$1 个服务器"
+      ],
+      [
+        "^(\\d+) places?$",
+        "$1 个地点"
+      ],
+      [
+        "^(\\d+) servers? could not be placed\\. Scroll or pinch to zoom · drag to move · double-click to zoom in$",
+        "$1 个服务器无法定位。滚动或双指缩放 · 拖动移动 · 双击放大"
+      ],
+      [
+        "^(\\d+) min$",
+        "$1 分钟"
+      ],
+      [
+        "^(\\d+) s$",
+        "$1 秒"
+      ],
+      [
+        "^UPDATED TO (.+)!$",
+        "已更新到 $1！"
+      ],
+      [
+        "^Version (.+)$",
+        "版本 $1"
+      ],
+      [
+        "^Other devices can use port (\\d+) on this PC$",
+        "其他设备可使用本机的 $1 端口"
+      ],
+      [
+        "^You're up to date \\(checked (.+)\\)$",
+        "已是最新版本（$1 检查）"
+      ],
+      [
+        "^Downloading version (.+)…$",
+        "正在下载 $1 版本…"
+      ],
+      [
+        "^Version (.+) is ready - use the banner on the main screen to restart$",
+        "$1 版本已就绪，请使用主界面上的横幅重启"
+      ],
+      [
+        "^Could not check \\((.+)\\)\\. Connect first, then try again$",
+        "无法检查（$1）。请先连接，再重试"
+      ],
+      [
+        "^Switched to (.+)$",
+        "已切换到 $1"
+      ],
+      [
+        "^add a subscription first$",
+        "请先添加订阅"
+      ],
+      [
+        "^the proxy core isn't installed yet$",
+        "代理内核尚未安装"
+      ],
+      [
+        "^no internet connection - will keep trying$",
+        "没有网络连接，将持续重试"
+      ],
+      [
+        "^none of the (\\d+) servers answered\\. Update the subscription or check that it is still valid$",
+        "$1 个服务器都没有响应。请更新订阅，或检查它是否仍然有效"
+      ],
+      [
+        "^paste a subscription link first$",
+        "请先粘贴订阅链接"
+      ],
+      [
+        "^no supported nodes found \\((\\d+) lines skipped\\)$",
+        "未找到受支持的节点（跳过了 $1 行）"
+      ],
+      [
+        "^subscription server answered HTTP (\\d+)$",
+        "订阅服务器返回 HTTP $1"
+      ],
+      [
+        "^core did not become ready in time$",
+        "内核未能及时就绪"
+      ],
+      [
+        "^core failed to start: (.+)$",
+        "内核启动失败：$1"
+      ],
+      [
+        "^still (.+), one moment$",
+        "仍在处理，请稍候"
+      ],
+      [
+        "^that profile no longer exists$",
+        "该订阅已不存在"
+      ],
+      [
+        "^Tor mode: (.+)\\. The proxy was not switched on, so nothing went out without Tor$",
+        "Tor 模式：$1。代理没有开启，所以没有任何流量绕过 Tor 发出"
+      ],
+      [
+        "^could not download Tor \\((.+)\\)$",
+        "无法下载 Tor（$1）"
+      ],
+      [
+        "^pasted links can't be refreshed: add the link again to change them$",
+        "粘贴的链接无法刷新：如需更改，请重新添加链接"
+      ],
+      [
+        "^no supported nodes in that Clash profile \\((\\d+) skipped\\)$",
+        "该 Clash 配置中没有受支持的节点（跳过了 $1 个）"
+      ],
+      [
+        "^no usable outbounds in that JSON$",
+        "该 JSON 中没有可用的出站节点"
+      ],
+      [
+        "^the link does not contain a valid subscription address$",
+        "该链接不包含有效的订阅地址"
+      ],
+      [
+        "^not a Sharkoxy link$",
+        "不是 Sharkoxy 链接"
+      ],
+      [
+        "^already downloading$",
+        "正在下载中"
+      ],
+      [
+        "^The core keeps stopping, still trying: (.+)$",
+        "内核反复停止，仍在重试：$1"
+      ],
+      [
+        "^could not load the subscription: (.*)$",
+        "无法加载订阅：$1"
+      ],
+      [
+        "^(.+) downloaded at only ([0-9.]+) Mbit/s in two speed tests in a row, so Sharkoxy moved to (.+), which tested at ([0-9.]+) Mbit/s with a good ping$",
+        "$1 在连续两次测速中仅达到 $2 Mbit/s，Sharkoxy 已切换到延迟良好且测速达 $4 Mbit/s 的 $3"
+      ]
+    ],
+    "ru": [
+      [
+        "^PING (\\d+)ms$",
+        "ПИНГ $1мс"
+      ],
+      [
+        "^last real request: (\\d+) ms$",
+        "последний реальный запрос: $1 мс"
+      ],
+      [
+        "^last (\\d+)s$",
+        "последние $1 с"
+      ],
+      [
+        "^avg ping (\\d+) ms$",
+        "средний пинг $1 мс"
+      ],
+      [
+        "^peak (.+)$",
+        "пик $1"
+      ],
+      [
+        "^(\\d+) servers? · best (\\d+) ms$",
+        "серверов: $1 · лучший $2 мс"
+      ],
+      [
+        "^(\\d+) servers? · unreachable$",
+        "серверов: $1 · недоступны"
+      ],
+      [
+        "^(\\d+) servers? · (.+)$",
+        "серверов: $1 · $2"
+      ],
+      [
+        "^(\\d+) servers?$",
+        "серверов: $1"
+      ],
+      [
+        "^(\\d+) places?$",
+        "мест: $1"
+      ],
+      [
+        "^(\\d+) servers? could not be placed\\. Scroll or pinch to zoom · drag to move · double-click to zoom in$",
+        "Не удалось разместить серверов: $1. Прокрутка или щипок — масштаб · перетаскивание — сдвиг · двойной щелчок — приблизить"
+      ],
+      [
+        "^(\\d+) min$",
+        "$1 мин"
+      ],
+      [
+        "^(\\d+) s$",
+        "$1 с"
+      ],
+      [
+        "^UPDATED TO (.+)!$",
+        "ОБНОВЛЕНО ДО $1!"
+      ],
+      [
+        "^Version (.+)$",
+        "Версия $1"
+      ],
+      [
+        "^Other devices can use port (\\d+) on this PC$",
+        "Другие устройства могут использовать порт $1 на этом ПК"
+      ],
+      [
+        "^You're up to date \\(checked (.+)\\)$",
+        "У вас последняя версия (проверено в $1)"
+      ],
+      [
+        "^Downloading version (.+)…$",
+        "Загрузка версии $1…"
+      ],
+      [
+        "^Version (.+) is ready - use the banner on the main screen to restart$",
+        "Версия $1 готова — используйте баннер на главном экране для перезапуска"
+      ],
+      [
+        "^Could not check \\((.+)\\)\\. Connect first, then try again$",
+        "Не удалось проверить ($1). Сначала подключитесь, затем повторите"
+      ],
+      [
+        "^Switched to (.+)$",
+        "Переключено на $1"
+      ],
+      [
+        "^add a subscription first$",
+        "Сначала добавьте подписку"
+      ],
+      [
+        "^the proxy core isn't installed yet$",
+        "Ядро прокси ещё не установлено"
+      ],
+      [
+        "^no internet connection - will keep trying$",
+        "Нет подключения к интернету — продолжаем попытки"
+      ],
+      [
+        "^none of the (\\d+) servers answered\\. Update the subscription or check that it is still valid$",
+        "Ни один из $1 серверов не ответил. Обновите подписку или проверьте, действует ли она"
+      ],
+      [
+        "^paste a subscription link first$",
+        "Сначала вставьте ссылку на подписку"
+      ],
+      [
+        "^no supported nodes found \\((\\d+) lines skipped\\)$",
+        "Поддерживаемые серверы не найдены (пропущено строк: $1)"
+      ],
+      [
+        "^subscription server answered HTTP (\\d+)$",
+        "Сервер подписки ответил HTTP $1"
+      ],
+      [
+        "^core did not become ready in time$",
+        "Ядро не успело запуститься"
+      ],
+      [
+        "^core failed to start: (.+)$",
+        "Не удалось запустить ядро: $1"
+      ],
+      [
+        "^still (.+), one moment$",
+        "Всё ещё выполняется, подождите"
+      ],
+      [
+        "^that profile no longer exists$",
+        "Этой подписки больше нет"
+      ],
+      [
+        "^Tor mode: (.+)\\. The proxy was not switched on, so nothing went out without Tor$",
+        "Режим Tor: $1. Прокси не включён, поэтому ничего не ушло мимо Tor"
+      ],
+      [
+        "^could not download Tor \\((.+)\\)$",
+        "Не удалось скачать Tor ($1)"
+      ],
+      [
+        "^pasted links can't be refreshed: add the link again to change them$",
+        "Вставленные ссылки нельзя обновить: чтобы изменить их, добавьте ссылку заново"
+      ],
+      [
+        "^no supported nodes in that Clash profile \\((\\d+) skipped\\)$",
+        "В этом профиле Clash нет поддерживаемых серверов (пропущено: $1)"
+      ],
+      [
+        "^no usable outbounds in that JSON$",
+        "В этом JSON нет пригодных исходящих серверов"
+      ],
+      [
+        "^the link does not contain a valid subscription address$",
+        "Ссылка не содержит корректного адреса подписки"
+      ],
+      [
+        "^not a Sharkoxy link$",
+        "Это не ссылка Sharkoxy"
+      ],
+      [
+        "^already downloading$",
+        "Уже загружается"
+      ],
+      [
+        "^The core keeps stopping, still trying: (.+)$",
+        "Ядро постоянно останавливается, попытки продолжаются: $1"
+      ],
+      [
+        "^could not load the subscription: (.*)$",
+        "Не удалось загрузить подписку: $1"
+      ],
+      [
+        "^(.+) downloaded at only ([0-9.]+) Mbit/s in two speed tests in a row, so Sharkoxy moved to (.+), which tested at ([0-9.]+) Mbit/s with a good ping$",
+        "$1 показал лишь $2 Мбит/с в двух тестах скорости подряд, поэтому Sharkoxy переключился на $3 ($4 Мбит/с и хороший пинг)"
+      ]
+    ]
+  }
+}
