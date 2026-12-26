@@ -71,7 +71,7 @@ func TestTorConfigRouting(t *testing.T) {
 }
 
 func TestTorrc(t *testing.T) {
-	c := torrc(9150, 9151, `C:\x\tor`)
+	c := torrc(9150, 9151, filepath.FromSlash("C:/x/tor"))
 	for _, want := range []string{"SocksPort 127.0.0.1:9150", "Socks5Proxy 127.0.0.1:9151", "DataDirectory C:/x/tor/data", "ClientOnly 1"} {
 		if !strings.Contains(c, want) {
 			t.Fatalf("torrc misses %q:\n%s", want, c)
