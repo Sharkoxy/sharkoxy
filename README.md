@@ -4,6 +4,19 @@
 
 ![Sharkoxy 2.0](docs/banner.gif)
 
+<p align="center">
+  <a href="https://github.com/Sharkoxy/sharkoxy/releases/latest/download/Sharkoxy-Setup-Full.exe">
+    <img src="https://img.shields.io/badge/Download-Windows_Installer-2ea44f?style=for-the-badge&logo=windows&logoColor=white" alt="Download Sharkoxy for Windows">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Sharkoxy/sharkoxy/releases/latest"><img src="https://img.shields.io/github/v/release/Sharkoxy/sharkoxy?style=flat-square&label=version" alt="Latest version"></a>
+  <a href="https://github.com/Sharkoxy/sharkoxy/releases"><img src="https://img.shields.io/github/downloads/Sharkoxy/sharkoxy/latest/Sharkoxy-Setup-Full.svg?style=flat-square&label=downloads" alt="Downloads"></a>
+  <a href="https://github.com/Sharkoxy/sharkoxy/stargazers"><img src="https://img.shields.io/github/stars/Sharkoxy/sharkoxy?style=flat-square" alt="Stars"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square" alt="License"></a>
+</p>
+
 **Hi, I'm Shahriar, and this is Sharkoxy.**
 
 I made it so that getting online stays simple, fast and calm, wherever you are in the world. You add your subscription link, Sharkoxy tests every server, connects you to the **fastest one on its own**, and keeps watching so you stay on it. Free, open source (GPL-3.0), made for Windows, with a little pixel shark who is very happy when you are connected.
