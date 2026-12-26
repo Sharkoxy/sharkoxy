@@ -4,11 +4,41 @@ import (
 	"archive/zip"
 	"bytes"
 	"crypto/sha256"
+	"debug/pe"
+	"encoding/binary"
 	"encoding/hex"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+// fakePE builds the smallest Windows image debug/pe accepts: a 64-byte DOS header with e_lfanew
+// pointing at "PE\0\0", one .text section, no optional header. os.Executable() is an ELF on Linux,
+// so the hash test builds this instead of trusting the test binary's own format.
+func fakePE() []byte {
+	buf := new(bytes.Buffer)
+	dos := make([]byte, 64)
+	dos[0], dos[1] = 'M', 'Z'
+	binary.LittleEndian.PutUint32(dos[0x3c:], 64)
+	buf.Write(dos)
+	buf.WriteString("PE\x00\x00")
+	_ = binary.Write(buf, binary.LittleEndian, pe.FileHeader{
+		Machine:              pe.IMAGE_FILE_MACHINE_AMD64,
+		NumberOfSections:     1,
+		SizeOfOptionalHeader: 0,
+		Characteristics:      pe.IMAGE_FILE_EXECUTABLE_IMAGE,
+	})
+	raw := uint32(64 + 4 + 20 + 40) // offset right after the section header
+	var name [8]uint8
+	copy(name[:], ".text")
+	_ = binary.Write(buf, binary.LittleEndian, pe.SectionHeader32{
+		Name:             name,
+		SizeOfRawData:    512,
+		PointerToRawData: raw,
+	})
+	buf.Write(bytes.Repeat([]byte{0x90}, 512))
+	return buf.Bytes()
+}
 
 func TestTrailer(t *testing.T) {
 	dir := t.TempDir()
@@ -44,14 +74,7 @@ func TestTrailer(t *testing.T) {
 // The full installer must ship the exact pinned zip: build a real PE + zip and check the hash is the
 // appended bytes only (not the exe), then check a different zip is rejected by install().
 func TestTrailerHash(t *testing.T) {
-	self, err := os.Executable() // the test binary itself is a real PE
-	if err != nil {
-		t.Fatal(err)
-	}
-	exe, err := os.ReadFile(self)
-	if err != nil {
-		t.Fatal(err)
-	}
+	exe := fakePE() // not os.Executable(): the test binary is a PE only on Windows
 	dir := t.TempDir()
 	var zb bytes.Buffer
 	zw := zip.NewWriter(&zb)
