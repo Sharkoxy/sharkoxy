@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/Sharkoxy/sharkoxy/releases/latest"><img src="https://img.shields.io/github/v/release/Sharkoxy/sharkoxy?style=flat-square&label=version" alt="Latest version"></a>
-  <a href="https://github.com/Sharkoxy/sharkoxy/releases"><img src="https://img.shields.io/github/downloads/Sharkoxy/sharkoxy/latest/Sharkoxy-Setup-Full.svg?style=flat-square&label=downloads" alt="Downloads"></a>
+  <a href="https://github.com/Sharkoxy/sharkoxy/releases"><img src="https://img.shields.io/github/downloads/Sharkoxy/sharkoxy/total?style=flat-square&label=downloads" alt="Downloads"></a>
   <a href="https://github.com/Sharkoxy/sharkoxy/stargazers"><img src="https://img.shields.io/github/stars/Sharkoxy/sharkoxy?style=flat-square" alt="Stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square" alt="License"></a>
 </p>
